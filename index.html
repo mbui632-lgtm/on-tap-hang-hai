@@ -7568,7 +7568,7 @@ Changing to channel six eight. Over.` },
                   <div class="text-sm font-black text-emerald-700 dark:text-emerald-300">🟢 Đã đăng nhập Cloud</div>
                   ${hhSbLastSync ? `<span class="text-[11px] font-bold text-emerald-700/80 dark:text-emerald-300/80">Đồng bộ: ${escHtml(hhSbLastSync)}</span>` : ''}
                 </div>
-                <div class="text-xs font-mono text-[var(--foreground)]">${escHtml(s.user.email || '')}</div>
+                <div class="text-xs font-mono font-bold text-[var(--foreground)]">${escHtml(hhSbDisplayFromSession(s))}</div>
                 <div class="text-[11px] text-[var(--muted-foreground)]">Mọi thay đổi Flashcards, Thi thử &amp; Kỷ lục Game tự động đồng bộ giữa điện thoại &amp; laptop.</div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -7589,15 +7589,15 @@ Changing to channel six eight. Over.` },
                 <button type="button" onclick="hhSbAuthMode='signup';hhAccErr='';hhAccMsg='';hhRenderAccModal();" class="flex-1 py-1.5 rounded-lg text-xs font-black cursor-pointer ${hhSbAuthMode === 'signup' ? 'bg-[var(--card)] border border-[var(--border)]' : 'text-[var(--muted-foreground)]'}">Đăng ký mới</button>
               </div>
               <div class="space-y-2.5">
-                ${hhSbAuthMode === 'signup' ? `<input id="hhSbName" type="text" maxlength="30" placeholder="Tên hiển thị (vd: Minh Hàng Hải)" value="${escHtml(cur.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-bold" />` : ''}
-                <input id="hhSbEmail" type="email" autocomplete="email" placeholder="Email của bạn" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+                ${hhSbAuthMode === 'signup' ? `<input id="hhSbName" type="text" maxlength="30" placeholder="Tên hiển thị (vd: Minh)" value="${escHtml(cur.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-bold" />` : ''}
+                <input id="hhSbUser" type="text" autocapitalize="none" autocorrect="off" autocomplete="username" placeholder="Tên đăng nhập (vd: minh123, không cần Gmail)" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-semibold" />
                 <input id="hhSbPass" type="password" autocomplete="${hhSbAuthMode === 'login' ? 'current-password' : 'new-password'}" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
                 <button type="button" ${hhSbBusy ? 'disabled' : ''} onclick="${hhSbAuthMode === 'login' ? 'hhSbLogin()' : 'hhSbSignup()'}" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-black cursor-pointer">
-                  ${hhSbBusy ? '⏳ Đang kết nối Supabase…' : (hhSbAuthMode === 'login' ? '🔓 Đăng nhập &amp; Đồng bộ' : '✨ Tạo tài khoản Cloud')}
+                  ${hhSbBusy ? '⏳ Đang xử lý…' : (hhSbAuthMode === 'login' ? '🔓 Đăng nhập &amp; Đồng bộ' : '✨ Tạo tài khoản &amp; Vào ngay')}
                 </button>
               </div>
               <div class="text-[11px] text-[var(--muted-foreground)] leading-relaxed flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)]">
-                <span>⚡ Miễn phí qua Supabase · tự đồng bộ điện thoại ↔ laptop.</span>
+                <span>⚡ Không cần Gmail · tự đặt tên &amp; mật khẩu, đồng bộ mọi máy.</span>
                 <button type="button" onclick="hhAccTab='sync';hhRenderAccModal();" class="font-bold underline cursor-pointer">Sao lưu .json</button>
               </div>
             </div>
@@ -7857,10 +7857,21 @@ Changing to channel six eight. Over.` },
       }
     }
 
+    function hhSbNormUser(raw) {
+      return String(raw || '').trim().toLowerCase();
+    }
+    function hhSbDisplayFromSession(s) {
+      if (!s || !s.user) return '';
+      const em = String(s.user.email || '');
+      if (em.endsWith('@ontap.local')) return '@' + em.slice(0, -12);
+      return em;
+    }
+
     async function hhSbLogin() {
-      const email = (document.getElementById('hhSbEmail')?.value || '').trim();
+      const rawUser = hhSbNormUser(document.getElementById('hhSbUser')?.value);
       const password = (document.getElementById('hhSbPass')?.value || '');
-      if (!email || !password) { hhAccErr = 'Nhập đủ Email và Mật khẩu!'; hhAccMsg = ''; hhRenderAccModal(); return; }
+      if (!rawUser || !password) { hhAccErr = 'Nhập đủ Tên đăng nhập và Mật khẩu!'; hhAccMsg = ''; hhRenderAccModal(); return; }
+      const email = rawUser.includes('@') ? rawUser : `${rawUser}@ontap.local`;
       hhSbBusy = true; hhAccErr = ''; hhAccMsg = ''; hhRenderAccModal();
       try {
         const data = await hhSbFetch('/auth/v1/token?grant_type=password', {
@@ -7879,7 +7890,7 @@ Changing to channel six eight. Over.` },
           ? 'Đăng nhập & kéo dữ liệu từ Cloud thành công!'
           : 'Đăng nhập & đẩy dữ liệu máy này lên Cloud thành công!';
       } catch (e) {
-        hhAccErr = e.message.includes('Invalid login') ? 'Sai email hoặc mật khẩu (hoặc chưa xác nhận email).' : e.message;
+        hhAccErr = e.message.includes('Invalid login') ? 'Sai tên đăng nhập hoặc mật khẩu!' : e.message;
       } finally {
         hhSbBusy = false;
         hhRenderAccModal();
@@ -7887,45 +7898,47 @@ Changing to channel six eight. Over.` },
     }
 
     async function hhSbSignup() {
-      const email = (document.getElementById('hhSbEmail')?.value || '').trim();
+      const rawUser = hhSbNormUser(document.getElementById('hhSbUser')?.value);
       const password = (document.getElementById('hhSbPass')?.value || '');
       const name = (document.getElementById('hhSbName')?.value || '').trim().slice(0, 30);
-      if (!email || password.length < 6) {
-        hhAccErr = 'Nhập email hợp lệ và mật khẩu ít nhất 6 ký tự!'; hhAccMsg = ''; hhRenderAccModal(); return;
+      if (!/^[a-z0-9._-]{3,24}$/.test(rawUser)) {
+        hhAccErr = 'Tên đăng nhập 3–24 ký tự (chữ không dấu, số, dấu . _ -)!'; hhAccMsg = ''; hhRenderAccModal(); return;
+      }
+      if (password.length < 6) {
+        hhAccErr = 'Mật khẩu tối thiểu 6 ký tự!'; hhAccMsg = ''; hhRenderAccModal(); return;
       }
       hhSbBusy = true; hhAccErr = ''; hhAccMsg = ''; hhRenderAccModal();
       try {
         const cur = hhGetActiveAcc();
-        if (name) {
+        const disp = name || cur.name || rawUser;
+        if (disp) {
           const st = hhLoadAccStore();
           const a = st.accounts.find(x => x.id === st.activeId);
-          if (a) { a.name = name; hhSaveAccStore(st); }
+          if (a) { a.name = disp.slice(0, 20); hhSaveAccStore(st); }
         }
-        const redirect = (location.protocol === 'https:' || location.hostname === 'localhost')
-          ? location.origin + location.pathname : undefined;
-        const data = await hhSbFetch('/auth/v1/signup', {
+        // Call Edge Function that creates confirmed user (no email/Gmail needed!)
+        const fnRes = await fetch(HH_SB_URL + '/functions/v1/username-signup', {
           method: 'POST',
-          body: JSON.stringify({
-            email,
-            password,
-            data: { display_name: name || cur.name || 'Sinh viên HH' },
-            ...(redirect ? { options: { email_redirect_to: redirect } } : {}),
-          }),
+          headers: { apikey: HH_SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: rawUser, password, display_name: disp }),
         });
-        if (data && data.access_token && data.user) {
-          hhSbSaveSession({
-            access_token: data.access_token,
-            refresh_token: data.refresh_token,
-            expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
-            user: data.user,
-          });
-          await hhSbPushNow(true);
-          hhUpdateAccHeader();
-          hhAccMsg = 'Tạo tài khoản Cloud & đồng bộ thành công!';
-        } else {
-          hhAccMsg = `Đã tạo tài khoản! Mở email ${email} bấm link xác nhận rồi quay lại Đăng nhập.`;
-          hhSbAuthMode = 'login';
-        }
+        const fnData = await fnRes.json().catch(() => ({}));
+        if (!fnRes.ok) throw new Error(fnData.error || 'Không tạo được tài khoản!');
+
+        // Immediately sign in to get genuine JWT session
+        const data = await hhSbFetch('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email: `${rawUser}@ontap.local`, password }),
+        });
+        hhSbSaveSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+          user: data.user,
+        });
+        await hhSbPushNow(true);
+        hhUpdateAccHeader();
+        hhAccMsg = `Tạo tài khoản @${rawUser} thành công & đã đồng bộ Cloud!`;
       } catch (e) {
         hhAccErr = e.message;
       } finally {
