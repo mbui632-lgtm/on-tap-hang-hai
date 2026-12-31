@@ -8106,8 +8106,25 @@ Changing to channel six eight. Over.` },
         if (!tok) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         headers.Authorization = 'Bearer ' + tok;
       }
-      const res = await fetch(HH_SB_URL + path, { ...opts, headers });
-      const text = await res.text();
+      const isGet = !opts.method || String(opts.method).toUpperCase() === 'GET';
+      const fetchOpts = { ...opts, headers };
+      if (isGet) fetchOpts.cache = 'no-store';
+      let ac = null, toId = null;
+      if (typeof AbortController !== 'undefined' && !fetchOpts.signal) {
+        ac = new AbortController();
+        fetchOpts.signal = ac.signal;
+        toId = setTimeout(() => { try { ac.abort(); } catch {} }, opts.timeoutMs || 7000);
+      }
+      let res, text;
+      try {
+        res = await fetch(HH_SB_URL + path, fetchOpts);
+        text = await res.text();
+      } catch (fe) {
+        if (fe && fe.name === 'AbortError') throw new Error('Quá thời gian kết nối mạng (timeout).');
+        throw fe;
+      } finally {
+        if (toId) clearTimeout(toId);
+      }
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = text; }
       if (!res.ok) {
@@ -8694,8 +8711,11 @@ Changing to channel six eight. Over.` },
       notice: '',
       starting: false,
       lastSyncText: '',
+      syncSeq: 0,
       _syncing: false,
+      _syncStartedAt: 0,
       _pendingSync: false,
+      _globalLoopStarted: false,
       _cfgSig: '',
       _lobbySig: '',
       _roomsSig: '',
@@ -8921,6 +8941,9 @@ Changing to channel six eight. Over.` },
         });
         blOnlResetLocalMatchStats();
         blOnl.code = code;
+        blOnl.syncSeq = 0;
+        blOnl._syncing = false;
+        blOnl._syncStartedAt = 0;
         blOnlSaveSessionCode(code);
         blOnl.room = roomRow;
         blOnl.players = [{ user_id: uid, display_name: acc.name || 'Chủ phòng', avatar: acc.avatar || '🐙', gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1 }];
@@ -8974,14 +8997,17 @@ Changing to channel six eight. Over.` },
               gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1,
             }),
           });
-          await hhSbFetch('/rest/v1/online_room_events', {
+          hhSbFetch('/rest/v1/online_room_events', {
             method: 'POST', auth: true,
             headers: { Prefer: 'return=minimal' },
             body: JSON.stringify({ room_code: code, msg: `🟢 ${acc.avatar || '🦈'} ${acc.name || 'Thuyền viên'} đã vào phòng!` }),
-          });
+          }).catch(() => {});
           blOnlResetLocalMatchStats();
         }
         blOnl.code = code;
+        blOnl.syncSeq = 0;
+        blOnl._syncing = false;
+        blOnl._syncStartedAt = 0;
         blOnlSaveSessionCode(code);
         blOnl.room = r;
         blOnl._prevPlayers = null;
@@ -9293,7 +9319,7 @@ Changing to channel six eight. Over.` },
 
     function blOnlStartPolling() {
       blOnlStopTimers();
-      blOnl.pollHandle = setInterval(() => { if (blOnl.code) blOnlSyncRoom(); }, 950);
+      // Sync polling now runs in the unkillable top-level 950ms heartbeat loop!
       blOnl.clockHandle = setInterval(() => {
         if (!blOnl.room || blOnl.room.phase !== 'playing') return;
         if (blOnl.room.mode === 'gold' && blOnl.room.ends_at) {
@@ -9318,14 +9344,29 @@ Changing to channel six eight. Over.` },
 
     async function blOnlSyncRoom() {
       if (!blOnl.code) return;
-      if (blOnl._syncing) { blOnl._pendingSync = true; return; }
+      if (blOnl._syncing) {
+        // Watchdog: never let a hung request freeze room polling forever!
+        if (Date.now() - (blOnl._syncStartedAt || 0) > 5000) {
+          blOnl._syncing = false;
+        } else {
+          blOnl._pendingSync = true;
+          return;
+        }
+      }
       blOnl._syncing = true;
+      blOnl._syncStartedAt = Date.now();
+      const activeCode = blOnl.code;
       try {
-        const [rooms, players, events] = await Promise.all([
-          hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}&select=*&limit=1`, { method: 'GET', auth: true }),
-          hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(blOnl.code)}&select=*`, { method: 'GET', auth: true }),
-          hhSbFetch(`/rest/v1/online_room_events?room_code=eq.${encodeURIComponent(blOnl.code)}&select=id,msg,created_at&order=created_at.desc&limit=10`, { method: 'GET', auth: true }),
+        const [roomsRes, playersRes, eventsRes] = await Promise.allSettled([
+          hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(activeCode)}&select=*&limit=1`, { method: 'GET', auth: true, timeoutMs: 4200 }),
+          hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(activeCode)}&select=*`, { method: 'GET', auth: true, timeoutMs: 4200 }),
+          hhSbFetch(`/rest/v1/online_room_events?room_code=eq.${encodeURIComponent(activeCode)}&select=id,msg,created_at&order=created_at.desc&limit=10`, { method: 'GET', auth: true, timeoutMs: 4200 }),
         ]);
+        if (blOnl.code !== activeCode) return;
+        if (roomsRes.status !== 'fulfilled') throw roomsRes.reason || new Error('Không đọc được trạng thái phòng');
+        const rooms = roomsRes.value;
+        const players = playersRes.status === 'fulfilled' ? playersRes.value : blOnl.players;
+        const events = eventsRes.status === 'fulfilled' ? eventsRes.value : blOnl.events;
         if (!rooms || !rooms.length) {
           blOnlStopTimers();
           blOnlSaveSessionCode('');
@@ -9337,6 +9378,7 @@ Changing to channel six eight. Over.` },
         blOnl.err = '';
         const r = rooms[0];
         blOnl.room = r;
+        blOnl.syncSeq = (blOnl.syncSeq || 0) + 1;
         blOnl.lastSyncText = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const sortByGold = r.mode === 'gold';
         blOnl.players = (Array.isArray(players) ? players : []).sort((a, b) =>
@@ -9384,7 +9426,10 @@ Changing to channel six eight. Over.` },
         if (newestEv) blOnl._lastEventId = Math.max(blOnl._lastEventId, Number(newestEv.id) || 0);
 
         const syncBadge = document.getElementById('blOnlSyncBadge');
-        if (syncBadge) syncBadge.textContent = `🟢 Đồng bộ ${blOnl.lastSyncText}`;
+        if (syncBadge) {
+          syncBadge.textContent = `🟢 Live #${blOnl.syncSeq} · ${blOnl.lastSyncText}`;
+          syncBadge.className = 'text-[11px] font-bold text-emerald-600';
+        }
 
         // Pure authoritative state transitions (ZERO stale prevPhase bug!)
         if (r.phase === 'lobby') {
@@ -9442,8 +9487,8 @@ Changing to channel six eight. Over.` },
           const isFreshMatch = (prevScreen === 'lobby' || prevScreen === 'end' || (blOnl.matchRunKey && blOnl.matchRunKey !== incomingRunKey));
           if (isFreshMatch) {
             blOnlResetLocalMatchStats();
-            if (!blOnlIsHost()) {
-              await blOnlPushMyStats({ gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1 });
+            if (!blOnlIsHost() && me && (me.gold || me.score || me.correct_count || me.wrong_count || Number(me.answered_round) !== -1)) {
+              blOnlPushMyStats({ gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1 });
             }
           } else if (me) {
             // Reconnected mid-match: restore authoritative DB stats!
@@ -9465,7 +9510,7 @@ Changing to channel six eight. Over.` },
           if (fEl) fEl.innerHTML = blOnlFeedHtml();
         } else {
           // Speed synced: advance if server moved to a new round_idx
-          if (blOnl.lastRoundIdx !== Number(r.round_idx)) {
+          if (Number(r.round_idx) > blOnl.lastRoundIdx) {
             if (blOnl._autoAdvTimer) { clearTimeout(blOnl._autoAdvTimer); blOnl._autoAdvTimer = null; }
             blOnl.lastRoundIdx = Number(r.round_idx);
             const qIds = Array.isArray(r.q_ids) ? r.q_ids : [];
@@ -9486,13 +9531,19 @@ Changing to channel six eight. Over.` },
         }
       } catch (e) {
         blOnl.err = 'Lỗi đồng bộ phòng: ' + e.message;
+        const syncBadge = document.getElementById('blOnlSyncBadge');
+        if (syncBadge) {
+          syncBadge.textContent = '🟠 Đang nối lại…';
+          syncBadge.className = 'text-[11px] font-bold text-amber-600';
+        }
         const nb = document.getElementById('blOnlNoticeBox');
         if (nb) nb.innerHTML = `<div class="text-xs font-bold text-rose-600">⚠️ ${escHtml(blOnl.err)}</div>`;
       } finally {
         blOnl._syncing = false;
+        blOnl._syncStartedAt = 0;
         if (blOnl._pendingSync && blOnl.code) {
           blOnl._pendingSync = false;
-          setTimeout(() => { blOnlSyncRoom(); }, 40);
+          setTimeout(() => { if (blOnl.code) blOnlSyncRoom(); }, 60);
         }
       }
     }
@@ -9751,7 +9802,8 @@ Changing to channel six eight. Over.` },
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-bold text-[var(--muted-foreground)]">${isHost ? '👑 Bạn là Chủ phòng' : '⏳ Chờ Chủ phòng bắt đầu…'}</span>
                 <div class="flex items-center gap-2">
-                  <span id="blOnlSyncBadge" class="text-[11px] font-bold text-emerald-600">${blOnl.lastSyncText ? `🟢 Đồng bộ ${blOnl.lastSyncText}` : '🟢 Đang kết nối…'}</span>
+                  <span id="blOnlSyncBadge" class="text-[11px] font-bold text-emerald-600">${blOnl.lastSyncText ? `🟢 Live #${blOnl.syncSeq} · ${blOnl.lastSyncText}` : '🟢 Đang kết nối…'}</span>
+                  <button type="button" onclick="blOnl._syncing=false;blOnlSyncRoom();" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer" title="Đồng bộ ngay">↻</button>
                   <button type="button" onclick="blOnlLeaveRoom()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer">Rời phòng</button>
                 </div>
               </div>
@@ -9844,6 +9896,7 @@ Changing to channel six eight. Over.` },
                     ? `<span id="blOnlGoldClock" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 font-mono text-sm font-black">${String(Math.floor(leftSec / 60)).padStart(2, '0')}:${String(leftSec % 60).padStart(2, '0')}</span>`
                     : `<span id="blOnlAnsCnt" class="text-xs font-bold text-[var(--muted-foreground)]">Đã trả lời: ${doneCount}/${blOnl.players.length}</span>`
                   }
+                  <span id="blOnlSyncBadge" class="hidden sm:inline text-[11px] font-bold text-emerald-600">${blOnl.lastSyncText ? `🟢 #${blOnl.syncSeq}` : '🟢'}</span>
                   <span id="blOnlMyGoldHeader" class="text-sm font-black">${isGold ? '🪙 ' + blOnl.myGold.toLocaleString('vi-VN') : '⭐ ' + blOnl.myScore.toLocaleString('vi-VN')}</span>
                   ${isHost ? `<button type="button" onclick="blOnlEndGame()" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-600 text-xs font-bold cursor-pointer">Kết thúc</button>` : `<button type="button" onclick="blOnlLeaveRoom()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer">Thoát</button>`}
                 </div>
@@ -9947,15 +10000,22 @@ Changing to channel six eight. Over.` },
     hhStartLiveLoops();
     if (location.protocol === 'https:' || location.protocol === 'http:') {
       blOnlFetchOpenRooms();
-      setInterval(() => { if (!blOnl.code) blOnlFetchOpenRooms(); }, 6000);
-      setInterval(blOnlPollInvites, 3500);
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          if (blOnl.code) blOnlSyncRoom();
-          else blOnlFetchOpenRooms();
-          blOnlPollInvites();
-        }
-      });
+      if (!blOnl._globalLoopStarted) {
+        blOnl._globalLoopStarted = true;
+        // Unkillable top-level sync heartbeat: NEVER cleared by blOnlStopTimers()!
+        setInterval(() => { if (blOnl.code) blOnlSyncRoom(); }, 950);
+        setInterval(() => { if (!blOnl.code) blOnlFetchOpenRooms(); }, 6000);
+        setInterval(blOnlPollInvites, 3500);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            if (blOnl.code) { blOnl._syncing = false; blOnlSyncRoom(); }
+            else blOnlFetchOpenRooms();
+            blOnlPollInvites();
+          }
+        });
+        window.addEventListener('focus', () => { if (blOnl.code) blOnlSyncRoom(); });
+        window.addEventListener('online', () => { if (blOnl.code) { blOnl._syncing = false; blOnlSyncRoom(); } });
+      }
       // Auto-reconnect active room after accidental tab refresh (NO room deletion on pagehide!)
       const savedRoomCode = blOnlReadSessionCode();
       if (savedRoomCode && blOnlMyUid()) {
