@@ -1156,6 +1156,27 @@
       font-weight: 800;
     }
     html[data-theme="night"] .bl-hard-badge { color: #fdba74; background: rgba(234,88,12,0.28); }
+
+    /* ==================== MANDATORY FIRST-TIME AUTH GATE ==================== */
+    .hh-gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 48%, #0369a1 100%);
+    }
+    .hh-gate-card {
+      width: min(420px, 100%);
+      border-radius: 22px;
+      padding: 26px 24px;
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    }
   </style>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -5094,7 +5115,8 @@ Changing to channel six eight. Over.` },
       }
 
       if (blPref.mode !== 'tower') blAdvanceBots(ok);
-      blStartAutoNext(ok, () => nextBlooket());
+      if (blPref.mode === 'speed') blStartAutoNext(ok, () => nextBlooket());
+      else blStopAutoNext();
       renderBlooket();
     }
 
@@ -6751,9 +6773,7 @@ Changing to channel six eight. Over.` },
         blSound('wrong');
         if (blOff.p1Lock && blOff.p2Lock) blOff.roundWinner = -1;
       }
-      if (blOff.roundWinner !== 0) {
-        blStartAutoNext(blOff.roundWinner > 0, () => blOffDuelNext());
-      }
+      // Duel is untimed: let players read the explanation and tap Next at their own pace.
       renderBlooket();
     }
 
@@ -6796,7 +6816,7 @@ Changing to channel six eight. Over.` },
         p.streak = 0;
         blSound('wrong');
       }
-      blStartAutoNext(ok, () => { if (blOff.lastOk) blOffOpenChestScreen(); else blOffNextTurn(); });
+      // Pass & Play is untimed: keep explanation open until player clicks Next/Chest.
       renderBlooket();
     }
 
@@ -8162,8 +8182,9 @@ Changing to channel six eight. Over.` },
       hhSbLastSync = '';
       hhAccMsg = 'Đã đăng xuất khỏi Cloud (dữ liệu local trên máy vẫn giữ nguyên).';
       hhAccErr = '';
+      hhCloseAccModal();
       hhUpdateAccHeader();
-      hhRenderAccModal();
+      if (typeof hhRenderAuthGate === 'function') hhRenderAuthGate();
     }
 
     async function hhSbPushNow(silent = false) {
@@ -8287,9 +8308,123 @@ Changing to channel six eight. Over.` },
       `;
     }
 
+
+    // ==================== MANDATORY FIRST-TIME AUTH GATE (AUTO-REMEMBER) ====================
+    let hhGateMode = 'login'; // 'login' | 'signup'
+    let hhGateBusy = false;
+    let hhGateErr = '';
+
+    function hhNeedsAuthGate() {
+      const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
+      return isWeb && !hhSbGetSession();
+    }
+
+    function hhRenderAuthGate() {
+      let el = document.getElementById('hhAuthGate');
+      if (!hhNeedsAuthGate()) {
+        if (el) el.remove();
+        try { document.body.style.overflow = ''; } catch {}
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'hhAuthGate';
+        el.className = 'hh-gate-overlay';
+        document.body.appendChild(el);
+      }
+      try { document.body.style.overflow = 'hidden'; } catch {}
+      el.innerHTML = `
+        <div class="hh-gate-card space-y-4 bl-pop-in">
+          <div class="text-center space-y-1">
+            <div class="text-4xl">⚓</div>
+            <h1 class="text-xl font-black tracking-tight m-0">Ôn Tập Hàng Hải HK1</h1>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Đăng nhập 1 lần đầu — máy sẽ <b>tự động nhớ</b> cho mọi lần vào sau!</p>
+          </div>
+
+          <div class="flex gap-1.5 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <button type="button" onclick="hhGateMode='login';hhGateErr='';hhRenderAuthGate();" class="flex-1 py-2 rounded-lg text-xs font-black cursor-pointer ${hhGateMode === 'login' ? 'bg-[var(--card)] border border-[var(--border)]' : 'text-[var(--muted-foreground)]'}">Đăng nhập</button>
+            <button type="button" onclick="hhGateMode='signup';hhGateErr='';hhRenderAuthGate();" class="flex-1 py-2 rounded-lg text-xs font-black cursor-pointer ${hhGateMode === 'signup' ? 'bg-[var(--card)] border border-[var(--border)]' : 'text-[var(--muted-foreground)]'}">Đăng ký mới</button>
+          </div>
+
+          ${hhGateErr ? `<div class="px-3 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs font-bold">⚠️ ${escHtml(hhGateErr)}</div>` : ''}
+
+          <form onsubmit="event.preventDefault(); hhGateSubmit();" class="space-y-2.5">
+            ${hhGateMode === 'signup' ? `<input id="hhGateName" type="text" maxlength="30" placeholder="Tên hiển thị (vd: Minh)" class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-bold" />` : ''}
+            <input id="hhGateUser" type="text" autocapitalize="none" autocorrect="off" autocomplete="username" placeholder="Tên đăng nhập (không cần Gmail)" required class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-semibold" />
+            <input id="hhGatePass" type="password" autocomplete="${hhGateMode === 'login' ? 'current-password' : 'new-password'}" placeholder="Mật khẩu (tối thiểu 6 ký tự)" required class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+            <button type="submit" ${hhGateBusy ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-black cursor-pointer hover:opacity-95">
+              ${hhGateBusy ? '⏳ Đang xử lý…' : (hhGateMode === 'login' ? '🔓 Đăng nhập &amp; Lưu tài khoản' : '✨ Tạo tài khoản &amp; Vào học ngay')}
+            </button>
+          </form>
+
+          <div class="text-[11px] text-center text-[var(--muted-foreground)] leading-relaxed">
+            Không cần Gmail · Tự đặt tên đăng nhập &amp; mật khẩu.<br/>Tiến độ Flashcards, Thi thử &amp; Game tự đồng bộ giữa điện thoại &amp; laptop.
+          </div>
+        </div>
+      `;
+    }
+
+    async function hhGateSubmit() {
+      const rawUser = hhSbNormUser(document.getElementById('hhGateUser')?.value);
+      const password = document.getElementById('hhGatePass')?.value || '';
+      const dispName = (document.getElementById('hhGateName')?.value || '').trim().slice(0, 30);
+
+      if (hhGateMode === 'signup') {
+        if (!/^[a-z0-9._-]{3,24}$/.test(rawUser)) {
+          hhGateErr = 'Tên đăng nhập 3–24 ký tự (chữ không dấu, số, dấu . _ -)!';
+          hhRenderAuthGate(); return;
+        }
+        if (password.length < 6) {
+          hhGateErr = 'Mật khẩu tối thiểu 6 ký tự!';
+          hhRenderAuthGate(); return;
+        }
+      } else if (!rawUser || !password) {
+        hhGateErr = 'Nhập đủ Tên đăng nhập và Mật khẩu!';
+        hhRenderAuthGate(); return;
+      }
+
+      hhGateBusy = true; hhGateErr = ''; hhRenderAuthGate();
+      try {
+        const email = rawUser.includes('@') ? rawUser : `${rawUser}@ontap.local`;
+        if (hhGateMode === 'signup') {
+          const disp = dispName || rawUser;
+          const fnRes = await fetch(HH_SB_URL + '/functions/v1/username-signup', {
+            method: 'POST',
+            headers: { apikey: HH_SB_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: rawUser, password, display_name: disp }),
+          });
+          const fnData = await fnRes.json().catch(() => ({}));
+          if (!fnRes.ok) throw new Error(fnData.error || 'Không tạo được tài khoản!');
+          const st = hhLoadAccStore();
+          const a = st.accounts.find(x => x.id === st.activeId);
+          if (a) { a.name = disp.slice(0, 20); hhSaveAccStore(st); }
+        }
+        const data = await hhSbFetch('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        hhSbSaveSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+          user: data.user,
+        });
+        if (hhGateMode === 'signup') await hhSbPushNow(true);
+        else await hhSbPullNow(true);
+        hhUpdateAccHeader();
+        hhGateBusy = false;
+        hhRenderAuthGate();
+      } catch (e) {
+        hhGateBusy = false;
+        hhGateErr = e.message.includes('Invalid login') ? 'Sai tên đăng nhập hoặc mật khẩu!' : e.message;
+        hhRenderAuthGate();
+      }
+    }
+
     // Boot account store & header badge
     hhLoadAccStore();
     hhUpdateAccHeader();
+    hhRenderAuthGate();
 
     if (typeof blLanIsHttpServed === 'function' && blLanIsHttpServed() && blLan.connState === 'idle') { setTimeout(() => { if (blLan.connState === 'idle') blLanConnect(); }, 400); }
     syncFromHash();
