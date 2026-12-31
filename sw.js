@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ontap-hh-v2';
+const CACHE_NAME = 'ontap-hh-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
