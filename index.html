@@ -8433,6 +8433,56 @@ Changing to channel six eight. Over.` },
         if (!/^[a-z0-9._-]{3,24}$/.test(rawUser)) {
           hhGateErr = 'Tên đăng nhập 3–24 ký tự (chữ không dấu, số, dấu . _ -)!';
       
+          hhRenderAuthGate(); return;
+        }
+        if (password.length < 6) {
+          hhGateErr = 'Mật khẩu tối thiểu 6 ký tự!';
+          hhRenderAuthGate(); return;
+        }
+      } else if (!rawUser || !password) {
+        hhGateErr = 'Nhập đủ Tên đăng nhập và Mật khẩu!';
+        hhRenderAuthGate(); return;
+      }
+
+      hhGateBusy = true; hhGateErr = ''; hhRenderAuthGate();
+      try {
+        const email = rawUser.includes('@') ? rawUser : `${rawUser}@ontap.local`;
+        if (hhGateMode === 'signup') {
+          const disp = dispName || rawUser;
+          const fnRes = await fetch(HH_SB_URL + '/functions/v1/username-signup', {
+            method: 'POST',
+            headers: { apikey: HH_SB_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: rawUser, password, display_name: disp }),
+          });
+          const fnData = await fnRes.json().catch(() => ({}));
+          if (!fnRes.ok) throw new Error(fnData.error || 'Không tạo được tài khoản!');
+          const st = hhLoadAccStore();
+          const a = st.accounts.find(x => x.id === st.activeId);
+          if (a) { a.name = disp.slice(0, 20); hhSaveAccStore(st); }
+        }
+        const data = await hhSbFetch('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        hhSbSaveSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+          user: data.user,
+        });
+        if (hhGateMode === 'signup') await hhSbPushNow(true);
+        else await hhSbPullNow(true);
+        hhUpdateAccHeader();
+        hhGateBusy = false;
+        hhRenderAuthGate();
+        if (typeof hhSendHeartbeat === 'function') { await hhSendHeartbeat(); hhFetchLiveCommunity(); }
+      } catch (e) {
+        hhGateBusy = false;
+        hhGateErr = e.message.includes('Invalid login') ? 'Sai tên đăng nhập hoặc mật khẩu!' : e.message;
+        hhRenderAuthGate();
+      }
+    }
+
     // ==================== LIVE ONLINE PRESENCE & ON-PAGE LEADERBOARD ====================
     let hhOnlineUsers = [];
     let hhLiveSort = 'best_gold';
@@ -8608,7 +8658,6 @@ Changing to channel six eight. Over.` },
       });
     }
 
-    hhRenderAuthGate();
 
     // ==================== SUPABASE ONLINE MULTIPLAYER (CROSS-WIFI / 4G) ====================
     const blOnl = {
@@ -9565,60 +9614,14 @@ Changing to channel six eight. Over.` },
     }
 
     hhStartLiveLoops();
-    if (location.protocol === 'https:' || location.protocol === 'http:') { blOnlFetchOpenRooms(); setInterval(blOnlPollInvites, 4000); } return;
-        }
-        if (password.length < 6) {
-          hhGateErr = 'Mật khẩu tối thiểu 6 ký tự!';
-          hhRenderAuthGate(); return;
-        }
-      } else if (!rawUser || !password) {
-        hhGateErr = 'Nhập đủ Tên đăng nhập và Mật khẩu!';
-        hhRenderAuthGate(); return;
-      }
-
-      hhGateBusy = true; hhGateErr = ''; hhRenderAuthGate();
-      try {
-        const email = rawUser.includes('@') ? rawUser : `${rawUser}@ontap.local`;
-        if (hhGateMode === 'signup') {
-          const disp = dispName || rawUser;
-          const fnRes = await fetch(HH_SB_URL + '/functions/v1/username-signup', {
-            method: 'POST',
-            headers: { apikey: HH_SB_KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: rawUser, password, display_name: disp }),
-          });
-          const fnData = await fnRes.json().catch(() => ({}));
-          if (!fnRes.ok) throw new Error(fnData.error || 'Không tạo được tài khoản!');
-          const st = hhLoadAccStore();
-          const a = st.accounts.find(x => x.id === st.activeId);
-          if (a) { a.name = disp.slice(0, 20); hhSaveAccStore(st); }
-        }
-        const data = await hhSbFetch('/auth/v1/token?grant_type=password', {
-          method: 'POST',
-          body: JSON.stringify({ email, password }),
-        });
-        hhSbSaveSession({
-          access_token: data.access_token,
-          refresh_token: data.refresh_token,
-          expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
-          user: data.user,
-        });
-        if (hhGateMode === 'signup') await hhSbPushNow(true);
-        else await hhSbPullNow(true);
-        hhUpdateAccHeader();
-        hhGateBusy = false;
-        hhRenderAuthGate();
-        if (typeof hhSendHeartbeat === 'function') { await hhSendHeartbeat(); hhFetchLiveCommunity(); }
-      } catch (e) {
-        hhGateBusy = false;
-        hhGateErr = e.message.includes('Invalid login') ? 'Sai tên đăng nhập hoặc mật khẩu!' : e.message;
-        hhRenderAuthGate();
-      }
-    }
 
     // Boot account store & header badge
     hhLoadAccStore();
     hhUpdateAccHeader();
     hhRenderAuthGate();
+    hhStartLiveLoops();
+    if (location.protocol === 'https:' || location.protocol === 'http:') { blOnlFetchOpenRooms(); setInterval(blOnlPollInvites, 4000); }
+
 
     if (typeof blLanIsHttpServed === 'function' && blLanIsHttpServed() && blLan.connState === 'idle') { setTimeout(() => { if (blLan.connState === 'idle') blLanConnect(); }, 400); }
     syncFromHash();
