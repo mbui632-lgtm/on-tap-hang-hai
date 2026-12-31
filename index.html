@@ -1177,6 +1177,61 @@
       border: 1px solid var(--border);
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
     }
+
+    /* ==================== LIVE LEADERBOARD & ONLINE PRESENCE ==================== */
+    .hh-online-hdr-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(16,185,129,0.45);
+      background: rgba(16,185,129,0.10);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hh-online-hdr-btn:hover { background: rgba(16,185,129,0.18); }
+    .hh-dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #10b981;
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.22);
+      animation: hhPulse 2s ease-in-out infinite;
+    }
+    @keyframes hhPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.72; }
+    }
+    .hh-live-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 768px) {
+      .hh-live-grid { grid-template-columns: 1.45fr 1fr; }
+    }
+    .hh-live-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .hh-online-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      font-size: 12.5px;
+    }
   </style>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1198,6 +1253,7 @@
         </div>
         <div class="no-print flex items-center gap-2">
           <a href="./game.html" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1 no-underline text-[var(--foreground)]" title="Mở riêng Mini Game Hải Vương Đấu Trí">🎮 <span class="hidden sm:inline">Mini Game</span></a>
+          <button id="hhOnlineHdrBtn" type="button" onclick="hhOpenAccModal('lb');hhSbLoadLeaderboard();" class="hh-online-hdr-btn no-print" title="Xem ai đang online &amp; Bảng xếp hạng"><span class="hh-dot-live"></span><span>0 online</span></button>
           <button id="hhAccHeaderBtn" type="button" onclick="hhOpenAccModal()" class="hh-acc-btn no-print" title="Tài khoản cá nhân">🐙 Tài khoản ▾</button>
           <button type="button" onclick="location.reload()" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1" title="Tải lại trang">↻ <span class="hidden sm:inline">Làm mới</span></button>
           <div class="flex items-center rounded border border-[var(--border)] bg-[var(--background)] overflow-hidden" title="Chỉnh cỡ chữ">
@@ -1242,6 +1298,7 @@
           <div id="examDbRows"></div>
         </div>
       </div>
+      <div id="hhLiveCommunityMount" class="pt-2"></div>
     </section>
 
     <!-- ==================== COURSE 1: TTLL (11234) ==================== -->
@@ -7853,7 +7910,7 @@ Changing to channel six eight. Over.` },
                             <span class="w-6 text-center font-black">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)}</span>
                             <span class="text-xl">${escHtml(r.avatar || '🐙')}</span>
                             <div class="min-w-0">
-                              <div class="truncate font-bold">${escHtml(r.display_name)}${r.user_id === myUid ? ' (Bạn)' : ''}</div>
+                              <div class="truncate font-bold flex items-center gap-1.5"><span>${escHtml(r.display_name)}${r.user_id === myUid ? ' (Bạn)' : ''}</span>${hhIsOnlineRow(r) ? '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block" title="Đang online"></span>' : ''}</div>
                               ${r.student_id ? `<div class="text-[10px] text-[var(--muted-foreground)]">${escHtml(r.student_id)}</div>` : ''}
                             </div>
                           </div>
@@ -8205,6 +8262,8 @@ Changing to channel six eight. Over.` },
           quiz_runs_count: Math.max(0, stats.quizRuns || 0),
           best_gold: Math.min(100000000, Math.max(0, stats.bestGold || 0)),
           best_arcade: Math.min(100000000, Math.max(0, stats.bestArcade || 0)),
+          last_seen: new Date().toISOString(),
+          current_activity: (typeof hhCurrentActivity === 'function' ? hhCurrentActivity() : 'Đang ôn thi').slice(0, 40),
         };
         await hhSbFetch('/rest/v1/user_profiles?on_conflict=user_id', {
           method: 'POST',
@@ -8284,7 +8343,7 @@ Changing to channel six eight. Over.` },
       hhSbLbLoading = true;
       hhRenderAccModal();
       try {
-        const rows = await hhSbFetch(`/rest/v1/user_profiles?select=user_id,display_name,avatar,student_id,fc_mastered_count,quiz_runs_count,best_gold,best_arcade&order=${encodeURIComponent(hhSbLbSort)}.desc,updated_at.desc&limit=30`, {
+        const rows = await hhSbFetch(`/rest/v1/user_profiles?select=user_id,display_name,avatar,student_id,fc_mastered_count,quiz_runs_count,best_gold,best_arcade,last_seen,current_activity&order=${encodeURIComponent(hhSbLbSort)}.desc,updated_at.desc&limit=30`, {
           method: 'GET',
         });
         hhSbLbRows = Array.isArray(rows) ? rows : [];
@@ -8372,7 +8431,181 @@ Changing to channel six eight. Over.` },
       if (hhGateMode === 'signup') {
         if (!/^[a-z0-9._-]{3,24}$/.test(rawUser)) {
           hhGateErr = 'Tên đăng nhập 3–24 ký tự (chữ không dấu, số, dấu . _ -)!';
-          hhRenderAuthGate(); return;
+      
+    // ==================== LIVE ONLINE PRESENCE & ON-PAGE LEADERBOARD ====================
+    let hhOnlineUsers = [];
+    let hhLiveSort = 'best_gold';
+    let hhLiveLbRows = [];
+    let hhLiveLoading = false;
+    let hhHeartbeatTimer = null;
+    let hhPollTimer = null;
+
+    function hhCurrentActivity() {
+      if (typeof curSub === 'string' && curSub === 'game') {
+        const sName = (typeof curCourse === 'string' && curCourse === 'dv') ? 'Địa văn' : 'TTLL';
+        return `Chơi Mini Game (${sName})`;
+      }
+      const map = {
+        home: 'Xem lịch thi',
+        lbt: 'Học La bàn từ',
+        mtt: 'Học Máy tàu thủy',
+        ktct: 'Học Kinh tế chính trị',
+        qlatld: 'Học QLATLĐ',
+        dv: 'Học Địa văn',
+        ttll: 'Học TTLL',
+        dtt: 'Học Điện tàu thủy',
+      };
+      return map[curCourse] || 'Đang ôn thi';
+    }
+
+    function hhIsOnlineRow(r) {
+      if (!r || !r.last_seen) return false;
+      const ms = Date.parse(r.last_seen);
+      return Number.isFinite(ms) && (Date.now() - ms) <= 95 * 1000;
+    }
+
+    function hhUpdateOnlineBadge() {
+      const btn = document.getElementById('hhOnlineHdrBtn');
+      if (!btn) return;
+      const n = hhOnlineUsers.length;
+      btn.innerHTML = `<span class="hh-dot-live"></span><span>${n} online</span>`;
+    }
+
+    async function hhSendHeartbeat() {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const s = typeof hhSbGetSession === 'function' ? hhSbGetSession() : null;
+      if (!s) return;
+      try {
+        await hhSbFetch(`/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(s.user.id)}`, {
+          method: 'PATCH',
+          auth: true,
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            last_seen: new Date().toISOString(),
+            current_activity: hhCurrentActivity().slice(0, 40),
+          }),
+        });
+      } catch {}
+    }
+
+    async function hhFetchLiveCommunity(sortCol) {
+      if (sortCol) hhLiveSort = sortCol;
+      if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
+      hhLiveLoading = true;
+      hhRenderLiveCommunity();
+      try {
+        const rows = await hhSbFetch(
+          `/rest/v1/user_profiles?select=user_id,display_name,avatar,student_id,fc_mastered_count,quiz_runs_count,best_gold,best_arcade,last_seen,current_activity&order=${encodeURIComponent(hhLiveSort)}.desc,updated_at.desc&limit=50`,
+          { method: 'GET' }
+        );
+        const list = Array.isArray(rows) ? rows : [];
+        hhLiveLbRows = list;
+        hhOnlineUsers = list
+          .filter(hhIsOnlineRow)
+          .sort((a, b) => Date.parse(b.last_seen) - Date.parse(a.last_seen));
+        hhUpdateOnlineBadge();
+      } catch {} finally {
+        hhLiveLoading = false;
+        hhRenderLiveCommunity();
+      }
+    }
+
+    function hhRenderLiveCommunity() {
+      const mount = document.getElementById('hhLiveCommunityMount');
+      if (!mount) return;
+      const s = typeof hhSbGetSession === 'function' ? hhSbGetSession() : null;
+      const myUid = s ? s.user.id : '';
+      const unit = hhLiveSort === 'best_gold' ? '🪙' : (hhLiveSort === 'best_arcade' ? '⭐' : '📚');
+      const top10 = hhLiveLbRows.slice(0, 10);
+
+      mount.innerHTML = `
+        <div class="hh-live-grid">
+          <!-- Leaderboard -->
+          <div class="hh-live-card space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-bold m-0 flex items-center gap-1.5">🏆 Bảng xếp hạng online</h3>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="hhFetchLiveCommunity('best_gold')" class="hh-sb-chip ${hhLiveSort === 'best_gold' ? 'active' : ''}">🪙 Vàng</button>
+                <button type="button" onclick="hhFetchLiveCommunity('best_arcade')" class="hh-sb-chip ${hhLiveSort === 'best_arcade' ? 'active' : ''}">⚡ Điểm</button>
+                <button type="button" onclick="hhFetchLiveCommunity('fc_mastered_count')" class="hh-sb-chip ${hhLiveSort === 'fc_mastered_count' ? 'active' : ''}">📚 Thẻ</button>
+                <button type="button" onclick="hhFetchLiveCommunity()" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-bold cursor-pointer" title="Làm mới BXH">↻</button>
+              </div>
+            </div>
+            ${top10.length
+              ? `<div class="space-y-1.5">
+                  ${top10.map((r, i) => `
+                    <div class="hh-lb-row ${r.user_id === myUid ? 'me' : ''}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-6 text-center font-black">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)}</span>
+                        <span class="text-lg leading-none">${escHtml(r.avatar || '🐙')}</span>
+                        <div class="min-w-0">
+                          <div class="truncate text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                            <span>${escHtml(r.display_name)}${r.user_id === myUid ? ' (Bạn)' : ''}</span>
+                            ${hhIsOnlineRow(r) ? '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block" title="Đang online"></span>' : ''}
+                          </div>
+                          ${r.student_id ? `<div class="text-[10px] text-[var(--muted-foreground)]">${escHtml(r.student_id)}</div>` : ''}
+                        </div>
+                      </div>
+                      <span class="text-xs sm:text-sm font-black whitespace-nowrap">${unit} ${(Number(r[hhLiveSort]) || 0).toLocaleString('vi-VN')}</span>
+                    </div>
+                  `).join('')}
+                </div>`
+              : `<div class="text-xs text-[var(--muted-foreground)] text-center py-5">${hhLiveLoading ? '⏳ Đang tải bảng xếp hạng…' : 'Chưa có dữ liệu — chơi game hoặc học flashcard để lên top #1!'}</div>`
+            }
+            <div class="flex justify-end">
+              <button type="button" onclick="hhOpenAccModal('lb');hhSbLoadLeaderboard(hhLiveSort);" class="text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] bg-transparent border-0 cursor-pointer p-0">Xem Top 30 →</button>
+            </div>
+          </div>
+
+          <!-- Online Users -->
+          <div class="hh-live-card space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-bold m-0 flex items-center gap-2"><span class="hh-dot-live"></span> Đang online (${hhOnlineUsers.length})</h3>
+              <button type="button" onclick="hhFetchLiveCommunity()" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-bold cursor-pointer" title="Làm mới danh sách">↻</button>
+            </div>
+            ${hhOnlineUsers.length
+              ? `<div class="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                  ${hhOnlineUsers.map(u => `
+                    <div class="hh-online-item">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-lg leading-none">${escHtml(u.avatar || '🐙')}</span>
+                        <div class="min-w-0">
+                          <div class="font-bold truncate">${escHtml(u.display_name)}${u.user_id === myUid ? ' (Bạn)' : ''}</div>
+                          <div class="text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(u.current_activity || 'Đang ôn thi')}</div>
+                        </div>
+                      </div>
+                      <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Online</span>
+                    </div>
+                  `).join('')}
+                </div>`
+              : `<div class="text-xs text-[var(--muted-foreground)] text-center py-5">${hhLiveLoading ? '⏳ Đang kiểm tra ai online…' : 'Hiện chưa thấy ai online. Đăng nhập để hiện trạng thái nhé!'}</div>`
+            }
+            <div class="text-[10.5px] text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
+              Tự cập nhật mỗi 30 giây · hiển thị ai mở web trong 90 giây gần nhất.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function hhStartLiveLoops() {
+      if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
+      if (hhHeartbeatTimer) clearInterval(hhHeartbeatTimer);
+      if (hhPollTimer) clearInterval(hhPollTimer);
+      hhSendHeartbeat();
+      hhFetchLiveCommunity();
+      hhHeartbeatTimer = setInterval(hhSendHeartbeat, 30000);
+      hhPollTimer = setInterval(hhFetchLiveCommunity, 30000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          hhSendHeartbeat();
+          hhFetchLiveCommunity();
+        }
+      });
+    }
+
+    hhRenderAuthGate();
+    hhStartLiveLoops(); return;
         }
         if (password.length < 6) {
           hhGateErr = 'Mật khẩu tối thiểu 6 ký tự!';
@@ -8414,6 +8647,7 @@ Changing to channel six eight. Over.` },
         hhUpdateAccHeader();
         hhGateBusy = false;
         hhRenderAuthGate();
+        if (typeof hhSendHeartbeat === 'function') { await hhSendHeartbeat(); hhFetchLiveCommunity(); }
       } catch (e) {
         hhGateBusy = false;
         hhGateErr = e.message.includes('Invalid login') ? 'Sai tên đăng nhập hoặc mật khẩu!' : e.message;
