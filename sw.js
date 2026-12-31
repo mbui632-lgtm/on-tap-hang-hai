@@ -1,8 +1,9 @@
-const CACHE_NAME = 'ontap-hh-v22';
+const CACHE_NAME = 'ontap-hh-v23';
 const CORE_ASSETS = [
   './',
   './index.html',
   './game.html',
+  './racing.html',
   './manifest.webmanifest',
   './icon.svg',
 ];

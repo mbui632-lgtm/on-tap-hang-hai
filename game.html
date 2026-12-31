@@ -1033,7 +1033,7 @@
     function blAllQuestions() {
       return [].concat(BL_BANK.ttll || [], BL_BANK.dv || [], BL_BANK.lbt || [], BL_BANK.mtt || [], BL_BANK.qlatld || [], BL_BANK.ktct || []);
     }
-    window.HH_APP_VER = 'v22';
+    window.HH_APP_VER = 'v23';
     let hhNewVerShown = '';
     async function hhCheckAppVersion() {
       if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
@@ -3557,6 +3557,7 @@
       return `
         <div class="bl-play-tabs">
           <button type="button" onclick="switchBlPlayTab('arena')" class="bl-play-tab ${active === 'arena' ? 'active' : ''}">⚔️ Đối kháng 1v1 (Elo)</button>
+          <a href="./racing.html" class="bl-play-tab no-underline" style="background:linear-gradient(135deg,#f59e0b,#e11d48);color:#fff;border-color:transparent;">🏎️ Đua Xe Chaos!</a>
           <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🪙 Phòng Gold / Tốc Độ</button>
           <button type="button" onclick="switchBlPlayTab('solo')" class="bl-play-tab ${active === 'solo' ? 'active' : ''}">👤 Chơi một mình</button>
         </div>

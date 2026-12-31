@@ -1533,6 +1533,7 @@
           <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
             <button type="button" onclick="openCourse('ttll','game');switchBlPlayTab('solo');" class="hh-game-cta-main">▶ Chơi ngay</button>
             <button type="button" onclick="openCourse('ttll','game');switchBlPlayTab('arena');" class="hh-game-cta-onl">⚔️ Đấu 1v1 (Elo)</button>
+            <a href="./racing.html" class="hh-game-cta-onl no-underline" style="background:linear-gradient(135deg,#f59e0b,#e11d48)!important;color:#fff!important;">🏎️ Đua Xe</a>
             <a href="./game.html" class="hh-game-chip !py-2 !px-3 no-underline hover:bg-white/25" title="Mở trang Mini Game toàn màn hình">↗ Trang riêng</a>
           </div>
         </div>
@@ -5047,7 +5048,7 @@ Changing to channel six eight. Over.` },
     function blAllQuestions() {
       return [].concat(BL_BANK.ttll || [], BL_BANK.dv || [], BL_BANK.lbt || [], BL_BANK.mtt || [], BL_BANK.qlatld || [], BL_BANK.ktct || []);
     }
-    window.HH_APP_VER = 'v22';
+    window.HH_APP_VER = 'v23';
     let hhNewVerShown = '';
     async function hhCheckAppVersion() {
       if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
@@ -7570,6 +7571,7 @@ Changing to channel six eight. Over.` },
       return `
         <div class="bl-play-tabs">
           <button type="button" onclick="switchBlPlayTab('arena')" class="bl-play-tab ${active === 'arena' ? 'active' : ''}">⚔️ Đối kháng 1v1 (Elo)</button>
+          <a href="./racing.html" class="bl-play-tab no-underline" style="background:linear-gradient(135deg,#f59e0b,#e11d48);color:#fff;border-color:transparent;">🏎️ Đua Xe Chaos!</a>
           <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🪙 Phòng Gold / Tốc Độ</button>
           <button type="button" onclick="switchBlPlayTab('solo')" class="bl-play-tab ${active === 'solo' ? 'active' : ''}">👤 Chơi một mình</button>
         </div>
