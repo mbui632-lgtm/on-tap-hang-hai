@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ontap-hh-v19';
+const CACHE_NAME = 'ontap-hh-v20';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,10 +28,14 @@ self.addEventListener('fetch', event => {
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/sw.js')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
 
   // Network-first so updates always land immediately without stale cache traps
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res && res.ok) {
           const copy = res.clone();

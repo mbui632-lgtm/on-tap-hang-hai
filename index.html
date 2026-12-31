@@ -5037,6 +5037,47 @@ Changing to channel six eight. Over.` },
     function blAllQuestions() {
       return [].concat(BL_BANK.ttll || [], BL_BANK.dv || [], BL_BANK.lbt || [], BL_BANK.mtt || [], BL_BANK.qlatld || [], BL_BANK.ktct || []);
     }
+    window.HH_APP_VER = 'v20';
+    let hhNewVerShown = '';
+    async function hhCheckAppVersion() {
+      if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
+      try {
+        const res = await fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const j = await res.json();
+        if (j && j.ver && j.ver !== window.HH_APP_VER && hhNewVerShown !== j.ver) {
+          hhNewVerShown = j.ver;
+          hhShowUpdateBanner(j.ver);
+        }
+      } catch {}
+    }
+    function hhShowUpdateBanner(newVer) {
+      if (document.getElementById('hhUpdateBanner')) return;
+      const el = document.createElement('div');
+      el.id = 'hhUpdateBanner';
+      el.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10090;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;padding:10px 16px;border-radius:999px;box-shadow:0 12px 32px rgba(0,0,0,0.35);display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800;max-width:94vw;';
+      el.innerHTML = `<span>🚀 Có bản mới (${escHtml(newVer)}) — tải lại để không lỗi đấu online</span><button type="button" onclick="hhForceReloadLatest()" style="background:#fff;color:#6d28d9;border:none;border-radius:999px;padding:5px 12px;font-weight:900;font-size:12px;cursor:pointer;white-space:nowrap;">Tải lại</button>`;
+      document.body.appendChild(el);
+    }
+    async function hhForceReloadLatest() {
+      try {
+        if ('caches' in window) {
+          const ks = await caches.keys();
+          await Promise.all(ks.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update().catch(() => {})));
+        }
+      } catch {}
+      location.reload();
+    }
+    function blCompactQ(q) {
+      if (!q) return null;
+      const out = { id: q.id, s: q.s, lvl: q.lvl || 1, q: q.q, o: q.o, a: q.a, e: q.e || '' };
+      if (q.img) out.img = q.img;
+      return out;
+    }
     function blQImgHtml(q) {
       if (!q || !q.img) return '';
       const src = (typeof getImgSrc === 'function') ? getImgSrc(q.img) : ('lbt_imgs/' + q.img);
@@ -9312,7 +9353,12 @@ Changing to channel six eight. Over.` },
       return !!(blOnl.room && blOnl.room.host_id === blOnlMyUid());
     }
 
-    function blOnlFindQById(id) {
+    function blOnlFindQById(id, roomOverride) {
+      const rm = roomOverride || blOnl.room;
+      if (rm && Array.isArray(rm.q_data) && rm.q_data.length) {
+        const hit = rm.q_data.find(x => x && x.id === id);
+        if (hit && Array.isArray(hit.o) && hit.o.length >= 2) return hit;
+      }
       return blAllQuestions().find(x => x.id === id) || null;
     }
 
@@ -9383,7 +9429,8 @@ Changing to channel six eight. Over.` },
       blOnl.matchRunKey = opts.runKey || `${room.code}|${room.mode}|${room.ends_at || (Array.isArray(room.q_ids) ? room.q_ids[0] : '')}`;
       if (blOnl._autoAdvTimer) { clearTimeout(blOnl._autoAdvTimer); blOnl._autoAdvTimer = null; }
       if (room.mode === 'gold') {
-        blOnl.qPool = blShuffle(blGetPool(room.scope, room.lvl));
+        const embedded = (Array.isArray(room.q_data) && room.q_data.length) ? room.q_data.filter(x => x && Array.isArray(x.o) && x.o.length >= 2) : [];
+        blOnl.qPool = blShuffle(embedded.length ? embedded : blGetPool(room.scope, room.lvl));
         if (!blOnl.qPool.length) blOnl.qPool = blShuffle(blGetPool('all', 'all'));
         blOnl.qNum = 1;
         blOnlPrepQ(blOnl.qPool.shift());
@@ -9392,7 +9439,7 @@ Changing to channel six eight. Over.` },
           ? room.q_ids
           : blShuffle(blGetPool(room.scope, room.lvl)).map(x => x.id);
         blOnl.lastRoundIdx = Number(room.round_idx) || 0;
-        const qObj = blOnlFindQById(qIds[blOnl.lastRoundIdx]) || blOnlFindQById(qIds[0]);
+        const qObj = blOnlFindQById(qIds[blOnl.lastRoundIdx], room) || blOnlFindQById(qIds[0], room) || blShuffle(blGetPool('all', 'all'))[0];
         blOnlPrepQ(qObj);
       }
       if (curSub !== 'game') openCourse(curCourse === 'dv' ? 'dv' : 'ttll', 'game');
@@ -9708,7 +9755,9 @@ Changing to channel six eight. Over.` },
         const pool = blShuffle(blGetPool(blOnl.room.scope, blOnl.room.lvl));
         if (!pool.length) throw new Error('Không có câu hỏi phù hợp bộ lọc!');
         const count = blOnl.room.mode === 'speed' ? Math.min(Number(blOnl.room.q_count) || 15, pool.length) : pool.length;
-        const qIds = pool.slice(0, count).map(q => q.id);
+        const pickedQs = pool.slice(0, count);
+        const qIds = pickedQs.map(q => q.id);
+        const qData = pickedQs.slice(0, blOnl.room.mode === 'gold' ? 60 : count).map(blCompactQ).filter(Boolean);
         const now = Date.now();
         const endsAt = blOnl.room.mode === 'gold'
           ? new Date(now + (Number(blOnl.room.duration_min) || 3) * 60 * 1000).toISOString()
@@ -9721,20 +9770,21 @@ Changing to channel six eight. Over.` },
           body: JSON.stringify({ gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1 }),
         });
 
-        // 2. Authoritatively flip room to playing and get canonical row back!
+        // 2. Authoritatively flip room to playing with self-contained q_data!
         const updatedRows = await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
           method: 'PATCH', auth: true,
           headers: { Prefer: 'return=representation' },
           body: JSON.stringify({
             phase: 'playing',
             q_ids: qIds,
+            q_data: qData,
             round_idx: 0,
             round_started_at: startedIso,
             ends_at: endsAt,
           }),
         });
         const savedRoom = (Array.isArray(updatedRows) && updatedRows[0]) ? updatedRows[0] : {
-          ...blOnl.room, phase: 'playing', q_ids: qIds, round_idx: 0, round_started_at: startedIso, ends_at: endsAt,
+          ...blOnl.room, phase: 'playing', q_ids: qIds, q_data: qData, round_idx: 0, round_started_at: startedIso, ends_at: endsAt,
         };
 
         // 3. Log start event
@@ -10039,12 +10089,12 @@ Changing to channel six eight. Over.` },
           const fEl = document.getElementById('blOnlFeedBox');
           if (fEl) fEl.innerHTML = blOnlFeedHtml();
         } else {
-          // Speed synced: advance if server moved to a new round_idx
-          if (Number(r.round_idx) > blOnl.lastRoundIdx) {
+          // Speed synced: advance if server moved to a new round_idx OR recover missing question!
+          if (Number(r.round_idx) > blOnl.lastRoundIdx || !blOnl.curQ) {
             if (blOnl._autoAdvTimer) { clearTimeout(blOnl._autoAdvTimer); blOnl._autoAdvTimer = null; }
             blOnl.lastRoundIdx = Number(r.round_idx);
             const qIds = Array.isArray(r.q_ids) ? r.q_ids : [];
-            blOnlPrepQ(blOnlFindQById(qIds[blOnl.lastRoundIdx]) || blOnlFindQById(qIds[0]));
+            blOnlPrepQ(blOnlFindQById(qIds[blOnl.lastRoundIdx], r) || blOnlFindQById(qIds[0], r));
             blOnl.screen = 'play';
             if (blLan.activeTab === 'lan') renderBlooket();
           } else {
@@ -10080,7 +10130,10 @@ Changing to channel six eight. Over.` },
 
     function blOnlNextGoldQ() {
       if (!blOnl.room) return;
-      if (!blOnl.qPool.length) blOnl.qPool = blShuffle(blGetPool(blOnl.room.scope, blOnl.room.lvl));
+      if (!blOnl.qPool.length) {
+        const embedded = (Array.isArray(blOnl.room.q_data) && blOnl.room.q_data.length) ? blOnl.room.q_data.filter(x => x && Array.isArray(x.o) && x.o.length >= 2) : [];
+        blOnl.qPool = blShuffle(embedded.length ? embedded : blGetPool(blOnl.room.scope, blOnl.room.lvl));
+      }
       if (!blOnl.qPool.length) blOnl.qPool = blShuffle(blGetPool('all', 'all'));
       blOnl.qNum++;
       blOnl.screen = 'play';
@@ -10402,6 +10455,10 @@ Changing to channel six eight. Over.` },
         return;
       }
 
+      if (blOnl.screen === 'play' && blOnl.room && !blOnl.curQ) {
+        mount.innerHTML = `<div class="bl-wrap"><div class="bl-card text-center space-y-3"><div class="text-2xl">⏳</div><div class="font-black">Đang đồng bộ câu hỏi từ phòng ${escHtml(blOnl.room.code)}…</div><div class="text-xs text-[var(--muted-foreground)]">${escHtml(blOnl.err || 'Nếu máy bạn đang mở bản cũ, hãy bấm tải lại.')}</div><div class="flex justify-center gap-2"><button type="button" onclick="blOnlSyncRoom()" class="bl-btn-3d px-4 py-2 text-xs text-white" style="background:#7c3aed;border-bottom-color:#5b21b6;">↻ Đồng bộ lại</button><button type="button" onclick="hhForceReloadLatest()" class="bl-btn-3d px-4 py-2 text-xs text-white" style="background:#0284c7;border-bottom-color:#0369a1;">Tải bản mới</button></div></div></div>`;
+        return;
+      }
       if (blOnl.screen === 'play' && blOnl.room && blOnl.curQ) {
         const r = blOnl.room;
         const q = blOnl.curQ;
@@ -10572,6 +10629,9 @@ Changing to channel six eight. Over.` },
       _syncing: false,
       _syncStartedAt: 0,
       _lastTouchAt: 0,
+      _vsStartedAt: 0,
+      _forceAdvAt: 0,
+      _submitting: false,
       _globalLoop: false,
       seenChallengeIds: new Set(),
       pendingChallenge: null,
@@ -10587,14 +10647,20 @@ Changing to channel six eight. Over.` },
       return s ? s.user.id : '';
     }
 
-    function scFindQ(id) {
+    function scFindQ(id, matchOverride) {
+      const m = matchOverride || sc.match;
+      if (m && Array.isArray(m.q_data) && m.q_data.length) {
+        const hit = m.q_data.find(x => x && x.id === id);
+        if (hit && Array.isArray(hit.o) && hit.o.length >= 2) return hit;
+      }
       return blAllQuestions().find(x => x.id === id) || null;
     }
 
-    function scPick5Ids(scope) {
-      const pool = blShuffle(blGetPool(scope, 'all'));
-      return pool.slice(0, 5).map(q => q.id);
+    function scPick5Bundle(scope) {
+      const pool = blShuffle(blGetPool(scope, 'all')).slice(0, 5);
+      return { qIds: pool.map(q => q.id), qData: pool.map(blCompactQ).filter(Boolean) };
     }
+    function scPick5Ids(scope) { return scPick5Bundle(scope).qIds; }
 
     function scAmP1() {
       if (!sc.match) return true;
@@ -10639,7 +10705,20 @@ Changing to channel six eight. Over.` },
           if (btnWrap && Date.now() - sc.queueStartedAt > 4000) btnWrap.classList.remove('hidden');
           return;
         }
+        if (sc.screen === 'vs' && sc.match && sc.match.status === 'playing') {
+          if (Date.now() - (sc._vsStartedAt || 0) > 2600 || Number(sc.match.round_idx) > 0) {
+            sc.screen = 'play';
+            scPrepRound(Number(sc.match.round_idx) || 0);
+            renderBlooket();
+          }
+          return;
+        }
         if (sc.screen !== 'play' || !sc.match) return;
+        if (!sc.curQ) {
+          scPrepRound(Number(sc.match.round_idx) || 0);
+          if (sc.curQ) renderBlooket();
+          return;
+        }
         const startMs = sc.roundShownAt || Date.parse(sc.match.round_started_at || '') || Date.now();
         const leftMs = Math.max(0, 15000 - (Date.now() - startMs));
         const fill = document.getElementById('scTimerFill');
@@ -10650,9 +10729,11 @@ Changing to channel six eight. Over.` },
           fill.style.backgroundColor = pct > 45 ? '#10b981' : (pct > 20 ? '#f59e0b' : '#ef4444');
         }
         if (txt) txt.textContent = (leftMs / 1000).toFixed(1) + 's';
-        if (leftMs <= 0 && !sc.myLocked) scSubmitAnswer(-1);
+        if (leftMs <= 0 && !sc.myLocked && !sc._submitting) scSubmitAnswer(-1);
         if (!sc.isBot && sc.match.status === 'playing' && sc.match.round_started_at) {
-          if (Date.now() - Date.parse(sc.match.round_started_at) > 17000) {
+          const now = Date.now();
+          if (now - Date.parse(sc.match.round_started_at) > 17000 && now - (sc._forceAdvAt || 0) > 2500) {
+            sc._forceAdvAt = now;
             hhSbFetch('/rest/v1/rpc/hh_sc_force_advance', {
               method: 'POST', auth: true, body: JSON.stringify({ p_match: sc.match.id }),
             }).then(m => { if (m && m.id) scApplyMatchState(m); }).catch(() => {});
@@ -10722,10 +10803,13 @@ Changing to channel six eight. Over.` },
     function scPrepRound(roundIdx) {
       if (!sc.match) return;
       const qIds = Array.isArray(sc.match.q_ids) ? sc.match.q_ids : [];
-      const qObj = scFindQ(qIds[roundIdx]) || scFindQ(qIds[0]);
-      if (!qObj) return;
+      const qObj = scFindQ(qIds[roundIdx], sc.match) || scFindQ(qIds[0], sc.match) || (Array.isArray(sc.match.q_data) ? sc.match.q_data[roundIdx] || sc.match.q_data[0] : null);
+      if (!qObj) {
+        sc.curQ = null;
+        sc.err = 'Không tải được câu hỏi. Hãy bấm Tải lại để đồng bộ bản mới!';
+        return;
+      }
       const tagged = qObj.o.map((txt, i) => ({ txt, ok: i === qObj.a, origIdx: i }));
-      // Deterministic-feeling shuffle per player
       const sh = blShuffle(tagged);
       sc.curRound = roundIdx;
       sc.curQ = qObj;
@@ -10735,7 +10819,16 @@ Changing to channel six eight. Over.` },
       sc.myPicked = -1;
       sc.myLocked = false;
       sc.myAnswerMs = 0;
+      sc._submitting = false;
       sc.roundShownAt = Date.now();
+      // Restore answered state if reconnecting mid-round
+      const { me } = scMyAndOpp();
+      const prevAns = me && Array.isArray(me.answers) ? me.answers.find(a => Number(a.r) === Number(roundIdx)) : null;
+      if (prevAns) {
+        sc.myLocked = true;
+        sc.myAnswerMs = Number(prevAns.ms) || 0;
+        sc.myPicked = prevAns.pick >= 0 ? sc.curOptMap.indexOf(Number(prevAns.pick)) : -1;
+      }
       if (sc.botAnswerTimer) { clearTimeout(sc.botAnswerTimer); sc.botAnswerTimer = null; }
       if (sc.isBot && sc.match.botRival) {
         const delayMs = 1700 + Math.floor(Math.random() * 4800);
@@ -10747,7 +10840,10 @@ Changing to channel six eight. Over.` },
       sc.match = m;
       sc.err = '';
       sc.screen = 'vs';
+      sc._vsStartedAt = Date.now();
+      sc._forceAdvAt = 0;
       sc.curRound = -1;
+      sc.curQ = null;
       sc.endCelebratedId = '';
       if (curSub !== 'game') openCourse(curCourse === 'dv' ? 'dv' : 'ttll', 'game');
       blLan.activeTab = 'arena';
@@ -10807,8 +10903,16 @@ Changing to channel six eight. Over.` },
         scEnterVsAndPlay(m);
         return;
       }
-      if (sc.screen === 'play' && Number(m.round_idx) > prevRound) {
-        scPrepRound(Number(m.round_idx));
+      if (sc.screen === 'vs' && (Number(m.round_idx) > 0 || Date.now() - (sc._vsStartedAt || 0) > 2600)) {
+        if (sc.vsTimer) { clearTimeout(sc.vsTimer); sc.vsTimer = null; }
+        sc.screen = 'play';
+        scPrepRound(Number(m.round_idx) || 0);
+        scStartClock();
+        renderBlooket();
+        return;
+      }
+      if (sc.screen === 'play' && (Number(m.round_idx) > prevRound || !sc.curQ)) {
+        scPrepRound(Number(m.round_idx) || 0);
         renderBlooket();
       } else if (sc.screen === 'play') {
         // Soft-update opponent live status without flickering question!
@@ -10835,10 +10939,11 @@ Changing to channel six eight. Over.` },
       sc.err = '';
       sc.isBot = false;
       try {
-        const qIds = scPick5Ids(sc.scope);
+        hhCheckAppVersion();
+        const { qIds, qData } = scPick5Bundle(sc.scope);
         const m = await hhSbFetch('/rest/v1/rpc/hh_sc_matchmake', {
           method: 'POST', auth: true,
-          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds }),
+          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds, p_q_data: qData }),
         });
         sc.match = m;
         sc.queueStartedAt = Date.now();
@@ -10863,10 +10968,11 @@ Changing to channel six eight. Over.` },
       sc.err = '';
       sc.isBot = false;
       try {
-        const qIds = scPick5Ids(sc.scope);
+        hhCheckAppVersion();
+        const { qIds, qData } = scPick5Bundle(sc.scope);
         const m = await hhSbFetch('/rest/v1/rpc/hh_sc_create_private', {
           method: 'POST', auth: true,
-          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds, p_target: targetUid || null }),
+          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds, p_target: targetUid || null, p_q_data: qData }),
         });
         sc.match = m;
         sc.queueStartedAt = Date.now();
@@ -11024,14 +11130,23 @@ Changing to channel six eight. Over.` },
         return;
       }
 
+      sc._submitting = true;
+      const payload = JSON.stringify({ p_match: sc.match.id, p_round: sc.match.round_idx, p_pick: origPick, p_ok: ok, p_ms: ms });
       try {
-        const m = await hhSbFetch('/rest/v1/rpc/hh_sc_submit_answer', {
-          method: 'POST', auth: true,
-          body: JSON.stringify({ p_match: sc.match.id, p_round: sc.match.round_idx, p_pick: origPick, p_ok: ok, p_ms: ms }),
-        });
+        let m;
+        try {
+          m = await hhSbFetch('/rest/v1/rpc/hh_sc_submit_answer', { method: 'POST', auth: true, timeoutMs: 5000, body: payload });
+        } catch {
+          m = await hhSbFetch('/rest/v1/rpc/hh_sc_submit_answer', { method: 'POST', auth: true, timeoutMs: 5000, body: payload });
+        }
+        sc.err = '';
         if (m && m.id) scApplyMatchState(m);
       } catch (e) {
-        sc.err = 'Lỗi gửi đáp án: ' + e.message;
+        sc.err = 'Lỗi mạng khi gửi đáp án: ' + e.message;
+        sc.myLocked = false;
+        renderBlooket();
+      } finally {
+        sc._submitting = false;
       }
     }
 
@@ -11300,6 +11415,10 @@ Changing to channel six eight. Over.` },
         return;
       }
 
+      if (sc.screen === 'play' && sc.match && !sc.curQ) {
+        mount.innerHTML = `<div class="bl-wrap"><div class="bl-card text-center space-y-3"><div class="text-2xl">⚠️</div><div class="font-black">Đang tải câu hỏi trận 1v1…</div><div class="text-xs text-[var(--muted-foreground)]">${escHtml(sc.err || 'Nếu màn hình đứng ở đây do bản cũ, bấm tải lại ngay!')}</div><div class="flex justify-center gap-2"><button type="button" onclick="scPrepRound(Number(sc.match.round_idx)||0);renderBlooket();" class="bl-btn-3d px-4 py-2 text-xs text-white" style="background:#7c3aed;border-bottom-color:#5b21b6;">↻ Thử lại</button><button type="button" onclick="hhForceReloadLatest()" class="bl-btn-3d px-4 py-2 text-xs text-white" style="background:#0284c7;border-bottom-color:#0369a1;">Tải bản mới</button></div></div></div>`;
+        return;
+      }
       if (sc.screen === 'play' && sc.match && sc.curQ) {
         const m = sc.match;
         const rIdx = Number(m.round_idx) || 0;
@@ -11343,6 +11462,7 @@ Changing to channel six eight. Over.` },
 
             <div class="bl-timer-track"><div id="scTimerFill" class="bl-timer-fill" style="width:100%;background:#10b981;"></div></div>
 
+            ${sc.err ? `<div class="p-2.5 rounded-xl border border-rose-500/50 bg-rose-500/10 text-rose-600 text-xs font-bold text-center">⚠️ ${escHtml(sc.err)}</div>` : ''}
             <div class="bl-card space-y-4">
               <div class="flex items-center justify-center gap-2 text-[11px] font-bold text-[var(--muted-foreground)]">
                 <span>${blSubjTag(sc.curQ.s)}</span>
@@ -11454,6 +11574,8 @@ Changing to channel six eight. Over.` },
         setInterval(() => { if (!blOnl.code) blOnlFetchOpenRooms(); }, 6000);
         setInterval(blOnlPollInvites, 3500);
         setInterval(() => { if (typeof scPollChallenges === 'function') scPollChallenges(); }, 3500);
+        hhCheckAppVersion();
+        setInterval(hhCheckAppVersion, 60000);
         if (typeof scLoadStatsAndLb === 'function') scLoadStatsAndLb();
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
