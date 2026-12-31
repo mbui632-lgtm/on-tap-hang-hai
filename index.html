@@ -1232,6 +1232,120 @@
       background: var(--background);
       font-size: 12.5px;
     }
+    /* ==================== MINI GAME SPOTLIGHT & BGM CONTROLS ==================== */
+    .hh-game-hdr-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff !important;
+      text-decoration: none !important;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+      box-shadow: 0 3px 12px rgba(124,58,237,0.38);
+      border: 1px solid rgba(255,255,255,0.22);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      cursor: pointer;
+    }
+    .hh-game-hdr-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 18px rgba(124,58,237,0.52);
+    }
+    .hh-game-hdr-dot {
+      width: 7px; height: 7px; border-radius: 999px;
+      background: #fde047;
+      box-shadow: 0 0 0 3px rgba(253,224,71,0.3);
+      animation: hhPulse 1.6s ease-in-out infinite;
+    }
+    .hh-game-banner {
+      position: relative;
+      overflow: hidden;
+      border-radius: 16px;
+      padding: 16px 20px;
+      color: #fff;
+      background: linear-gradient(125deg, #1e1b4b 0%, #5b21b6 48%, #be185d 100%);
+      box-shadow: 0 12px 30px -10px rgba(91,33,182,0.55);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .hh-game-banner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.14) 45%, transparent 70%);
+      transform: translateX(-100%);
+      animation: hhSheen 5.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes hhSheen {
+      0%, 55% { transform: translateX(-100%); }
+      85%, 100% { transform: translateX(120%); }
+    }
+    .hh-game-icon-box {
+      width: 50px; height: 50px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+      flex-shrink: 0;
+      animation: hhBob 2.6s ease-in-out infinite;
+    }
+    @keyframes hhBob {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-3px) rotate(3deg); }
+    }
+    .hh-game-cta-main {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 18px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 900; color: #1e1b4b;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: none; border-bottom: 4px solid #b45309;
+      box-shadow: 0 6px 16px rgba(245,158,11,0.35);
+      cursor: pointer; transition: transform 0.1s ease;
+    }
+    .hh-game-cta-main:hover { transform: translateY(-1px); }
+    .hh-game-cta-main:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .hh-game-cta-onl {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 15px; border-radius: 12px;
+      font-size: 13px; font-weight: 800; color: #fff;
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      border: none; border-bottom: 4px solid #047857;
+      box-shadow: 0 6px 16px rgba(16,185,129,0.28);
+      cursor: pointer; transition: transform 0.1s ease;
+    }
+    .hh-game-cta-onl:hover { transform: translateY(-1px); }
+    .hh-game-cta-onl:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .hh-game-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    .bl-bgm-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      cursor: pointer; font-weight: 800;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .bl-bgm-eq {
+      display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px;
+    }
+    .bl-bgm-eq i {
+      display: block; width: 2.5px; border-radius: 2px; background: currentColor;
+      height: 4px; animation: blEq 0.75s ease-in-out infinite alternate;
+    }
+    .bl-bgm-eq i:nth-child(2) { animation-delay: 0.18s; }
+    .bl-bgm-eq i:nth-child(3) { animation-delay: 0.34s; }
+    @keyframes blEq {
+      from { height: 3px; }
+      to { height: 11px; }
+    }
+    .bl-bgm-btn.off .bl-bgm-eq i { animation: none; height: 3px; opacity: 0.45; }
   </style>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1252,7 +1366,7 @@
           <button id="backHomeBtn" type="button" onclick="openCourse('home')" class="hidden"></button>
         </div>
         <div class="no-print flex items-center gap-2">
-          <a href="./game.html" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1 no-underline text-[var(--foreground)]" title="Mở riêng Mini Game Hải Vương Đấu Trí">🎮 <span class="hidden sm:inline">Mini Game</span></a>
+          <a href="./game.html" class="hh-game-hdr-pill" title="Mở riêng Mini Game Hải Vương Đấu Trí"><span class="hh-game-hdr-dot"></span><span>🎮</span><span class="hidden sm:inline">Mini Game</span></a>
           <button id="hhOnlineHdrBtn" type="button" onclick="hhOpenAccModal('lb');hhSbLoadLeaderboard();" class="hh-online-hdr-btn no-print" title="Xem ai đang online &amp; Bảng xếp hạng"><span class="hh-dot-live"></span><span>0 online</span></button>
           <button id="hhAccHeaderBtn" type="button" onclick="hhOpenAccModal()" class="hh-acc-btn no-print" title="Tài khoản cá nhân">🐙 Tài khoản ▾</button>
           <button type="button" onclick="location.reload()" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1" title="Tải lại trang">↻ <span class="hidden sm:inline">Làm mới</span></button>
@@ -1273,6 +1387,30 @@
       <div class="space-y-1.5 px-1">
         <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Lịch thi HK1 · 2026–2027</h2>
         <div id="examSummaryLine" class="text-xs text-[var(--muted-foreground)]"></div>
+      </div>
+
+            <div class="hh-game-banner">
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="hh-game-icon-box">🎮</div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-lg sm:text-xl font-black tracking-tight m-0 text-white leading-tight">Hải Vương Đấu Trí</h3>
+                <span class="hh-game-chip">🔥 HOT</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span class="hh-game-chip">📚 220 câu TTLL &amp; Địa văn</span>
+                <span class="hh-game-chip">🎵 Nhạc kịch tính</span>
+                <span class="hh-game-chip">🌐 Đấu Online</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+            <button type="button" onclick="openCourse('ttll','game');switchBlPlayTab('solo');" class="hh-game-cta-main">▶ Chơi ngay</button>
+            <button type="button" onclick="openCourse('ttll','game');switchBlPlayTab('lan');" class="hh-game-cta-onl">🌐 Đấu Online</button>
+            <a href="./game.html" class="hh-game-chip !py-2 !px-3 no-underline hover:bg-white/25" title="Mở trang Mini Game toàn màn hình">↗ Trang riêng</a>
+          </div>
+        </div>
       </div>
 
       <div class="space-y-0">
@@ -3425,7 +3563,7 @@
       if (courseKey === 'dv' && subKey === 'fc') renderFc('dv');
       if (courseKey === 'dtt' && subKey === 'fc') renderFc('dtt');
       if (subKey === 'orig') renderOrig(courseKey);
-      if (subKey !== 'game' && typeof blClearTimer === 'function') { blClearTimer(); if (typeof blLanClearClock === 'function') blLanClearClock(); if (typeof blOffClearTimer === 'function') blOffClearTimer(); }
+      if (subKey !== 'game' && typeof blClearTimer === 'function') { if (typeof blBgmStop === 'function') blBgmStop(); blClearTimer(); if (typeof blLanClearClock === 'function') blLanClearClock(); if (typeof blOffClearTimer === 'function') blOffClearTimer(); }
       if ((courseKey === 'ttll' || courseKey === 'dv') && subKey === 'game') mountBlooketGame(courseKey);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -4861,6 +4999,224 @@ Changing to channel six eight. Over.` },
       } catch {}
     }
 
+    // ==================== DRAMATIC WEB AUDIO BATTLE MUSIC ENGINE (OFFLINE-SAFE) ====================
+    if (typeof blPref.bgm === 'undefined') blPref.bgm = true;
+    const blMusic = {
+      timer: null,
+      step: 0,
+      mode: 'off',       // 'off' | 'battle' | 'intense'
+      masterGain: null,
+      filter: null,
+      noiseBuf: null,
+    };
+
+    function blEnsureAudio() {
+      if (!blAudioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        blAudioCtx = new AC();
+      }
+      if (blAudioCtx.state === 'suspended') blAudioCtx.resume().catch(() => {});
+      if (!blMusic.masterGain) {
+        blMusic.filter = blAudioCtx.createBiquadFilter();
+        blMusic.filter.type = 'lowpass';
+        blMusic.filter.frequency.value = 1900;
+        blMusic.masterGain = blAudioCtx.createGain();
+        blMusic.masterGain.gain.value = 0.13;
+        blMusic.filter.connect(blMusic.masterGain);
+        blMusic.masterGain.connect(blAudioCtx.destination);
+      }
+      if (!blMusic.noiseBuf) {
+        const len = Math.floor(blAudioCtx.sampleRate * 0.2);
+        const buf = blAudioCtx.createBuffer(1, len, blAudioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        blMusic.noiseBuf = buf;
+      }
+      return blAudioCtx;
+    }
+
+    function blBgmTone(freq, t, dur, type, vol, cutoffFreq) {
+      if (!blAudioCtx || !blMusic.filter) return;
+      const osc = blAudioCtx.createOscillator();
+      const g = blAudioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (cutoffFreq) osc.frequency.exponentialRampToValueAtTime(cutoffFreq, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(blMusic.filter);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+
+    function blBgmKick(t, vol = 0.55) {
+      if (!blAudioCtx || !blMusic.masterGain) return;
+      const osc = blAudioCtx.createOscillator();
+      const g = blAudioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, t);
+      osc.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(g); g.connect(blMusic.masterGain);
+      osc.start(t); osc.stop(t + 0.17);
+    }
+
+    function blBgmNoise(t, dur, vol, hpFreq) {
+      if (!blAudioCtx || !blMusic.noiseBuf || !blMusic.masterGain) return;
+      const src = blAudioCtx.createBufferSource();
+      src.buffer = blMusic.noiseBuf;
+      const flt = blAudioCtx.createBiquadFilter();
+      flt.type = 'highpass';
+      flt.frequency.value = hpFreq;
+      const g = blAudioCtx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(flt); flt.connect(g); g.connect(blMusic.masterGain);
+      src.start(t); src.stop(t + dur + 0.01);
+    }
+
+    function blBgmTick() {
+      if (!blAudioCtx || blAudioCtx.state !== 'running' || blMusic.mode === 'off') return;
+      const t = blAudioCtx.currentTime + 0.01;
+      const isIntense = blMusic.mode === 'intense';
+      const s = blMusic.step % 32;
+      const bar = Math.floor(s / 8); // 0..3
+      const beat = s % 8;            // 8th-note grid
+
+      // Dramatic D minor / harmonic minor progression: Dm -> Bb -> Gm -> A7
+      const bassRoots = [73.42, 58.27, 98.00, 110.00]; // D2, Bb1, G2, A2
+      const arps = [
+        [293.66, 349.23, 440.00, 587.33], // Dm
+        [233.08, 293.66, 349.23, 466.16], // Bb
+        [196.00, 293.66, 392.00, 466.16], // Gm
+        [220.00, 277.18, 329.63, 440.00], // A7 (C# tension!)
+      ];
+      const leadLine = [
+        587.33, 0, 523.25, 0, 440.00, 523.25, 587.33, 0,
+        466.16, 0, 440.00, 0, 349.23, 440.00, 466.16, 0,
+        392.00, 0, 440.00, 0, 466.16, 523.25, 587.33, 0,
+        554.37, 0, 587.33, 0, 659.25, 0, 880.00, 0,
+      ];
+
+      // Kick drum (punchy naval pulse)
+      if (beat === 0 || beat === 4 || (isIntense && beat === 6)) blBgmKick(t, isIntense ? 0.65 : 0.52);
+      // Snare / clap on beats 2 & 4
+      if (beat === 2 || beat === 6) blBgmNoise(t, 0.09, isIntense ? 0.24 : 0.16, 1200);
+      // Crisp hi-hat pulse
+      blBgmNoise(t, isIntense ? 0.035 : 0.04, (beat % 2 === 1 ? 0.11 : 0.05) * (isIntense ? 1.3 : 1), 6500);
+
+      // Driving bassline (8th notes)
+      const root = bassRoots[bar];
+      const bassMult = (beat % 2 === 1 && isIntense) ? 2 : 1;
+      blBgmTone(root * bassMult, t, isIntense ? 0.14 : 0.19, 'sawtooth', isIntense ? 0.24 : 0.19);
+
+      // Driving arpeggio pluck
+      const arpNote = arps[bar][beat % 4];
+      blBgmTone(arpNote * (isIntense && beat >= 4 ? 2 : 1), t, 0.13, 'triangle', isIntense ? 0.16 : 0.12);
+
+      // Heroic tension lead (plays louder on intense / every second bar)
+      const ld = leadLine[s];
+      if (ld > 0 && (isIntense || s % 4 === 0)) {
+        blBgmTone(ld, t, isIntense ? 0.18 : 0.24, 'square', isIntense ? 0.065 : 0.035);
+      }
+
+      // Dramatic chord stab on bar downbeats in intense mode
+      if (isIntense && beat === 0) {
+        blBgmTone(arps[bar][0], t, 0.45, 'sawtooth', 0.06);
+        blBgmTone(arps[bar][2], t, 0.45, 'sawtooth', 0.05);
+      }
+      blMusic.step++;
+    }
+
+    function blBgmStop() {
+      if (blMusic.timer) { clearInterval(blMusic.timer); blMusic.timer = null; }
+      blMusic.mode = 'off';
+      blBgmUpdateButtons();
+    }
+
+    function blBgmStart(mode = 'battle') {
+      if (!blPref.bgm || blPref.muted || document.visibilityState === 'hidden') {
+        blBgmStop();
+        return;
+      }
+      const ctx = blEnsureAudio();
+      if (!ctx) return;
+      if (blMusic.filter) blMusic.filter.frequency.setTargetAtTime(mode === 'intense' ? 3200 : 1850, ctx.currentTime, 0.15);
+      if (blMusic.masterGain) blMusic.masterGain.gain.setTargetAtTime(mode === 'intense' ? 0.145 : 0.125, ctx.currentTime, 0.12);
+      if (blMusic.mode === mode && blMusic.timer) return;
+      if (blMusic.timer) { clearInterval(blMusic.timer); blMusic.timer = null; }
+      blMusic.mode = mode;
+      const stepMs = mode === 'intense' ? 205 : 242; // 146 BPM intense · 124 BPM battle
+      blBgmTick();
+      blMusic.timer = setInterval(blBgmTick, stepMs);
+      blBgmUpdateButtons();
+    }
+
+    function blBgmDesiredMode() {
+      if (!blPref.bgm || blPref.muted || document.visibilityState === 'hidden') return 'off';
+      if (typeof curSub !== 'undefined' && curSub !== 'game') return 'off';
+      if (typeof blLan !== 'undefined' && blLan.activeTab === 'lan' && typeof blOnl !== 'undefined' && blOnl.room) {
+        if (blOnl.screen === 'play' || blOnl.screen === 'chest') {
+          if (blOnl.room.mode === 'speed') return 'intense';
+          const leftSec = blOnl.room.ends_at ? Math.max(0, Math.ceil((Date.parse(blOnl.room.ends_at) - Date.now()) / 1000)) : 999;
+          if (leftSec <= 30 || blOnl.myStreak >= 3) return 'intense';
+          return 'battle';
+        }
+        return 'off';
+      }
+      if (typeof blState !== 'undefined' && ['play', 'chest', 'upgrade'].includes(blState.screen)) {
+        if (blPref.mode === 'speed') return 'intense';
+        if (blPref.mode === 'tower' && blState.wave >= 3) return 'intense';
+        if (blState.streak >= 3) return 'intense';
+        return 'battle';
+      }
+      return 'off';
+    }
+
+    function blBgmSync() {
+      const m = blBgmDesiredMode();
+      if (m === 'off') blBgmStop();
+      else blBgmStart(m);
+    }
+
+    function blBgmBtnHtml(variant = 'light') {
+      const on = !!(blPref.bgm && !blPref.muted);
+      const cls = variant === 'hero'
+        ? `bl-bgm-btn ${on ? '' : 'off'} px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs text-white`
+        : `bl-bgm-btn ${on ? '' : 'off'} px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs`;
+      const eq = `<span class="bl-bgm-eq"><i></i><i></i><i></i></span>`;
+      return `<button type="button" onclick="toggleBlBgm()" class="${cls}" title="Bật/tắt nhạc nền kịch tính">${eq}<span>${on ? 'Nhạc' : 'Tắt nhạc'}</span></button>`;
+    }
+
+    function blBgmUpdateButtons() {
+      const on = !!(blPref.bgm && !blPref.muted);
+      document.querySelectorAll('.bl-bgm-btn').forEach(btn => {
+        btn.classList.toggle('off', !on);
+        const sp = btn.querySelector('span:last-child');
+        if (sp) sp.textContent = on ? 'Nhạc' : 'Tắt nhạc';
+      });
+    }
+
+    function toggleBlBgm() {
+      blPref.bgm = !blPref.bgm;
+      if (blPref.bgm && blPref.muted) blPref.muted = false;
+      saveBlPref();
+      if (blPref.bgm) {
+        const ctx = blEnsureAudio();
+        if (ctx) {
+          blBgmTone(440, ctx.currentTime, 0.09, 'triangle', 0.16);
+          blBgmTone(587.33, ctx.currentTime + 0.06, 0.14, 'triangle', 0.16);
+        }
+      }
+      blBgmSync();
+      blBgmUpdateButtons();
+    }
+    document.addEventListener('visibilitychange', () => { blBgmSync(); });
+
     function blConfetti(count = 22) {
       const colors = ['#f43f5e','#3b82f6','#f59e0b','#10b981','#8b5cf6','#06b6d4'];
       const layer = document.createElement('div');
@@ -5007,11 +5363,13 @@ Changing to channel six eight. Over.` },
     function toggleBlMute() {
       blPref.muted = !blPref.muted;
       saveBlPref();
+      blBgmSync();
       renderBlooket();
     }
 
     function startBlooket(customQueue) {
       blClearTimer();
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
       const inp = document.getElementById('blNameInput');
       if (inp) {
         const nm = inp.value.trim();
@@ -5325,6 +5683,7 @@ Changing to channel six eight. Over.` },
     }
 
     function renderBlooket() {
+      if (typeof blBgmSync === 'function') setTimeout(blBgmSync, 0);
       if (blLan.activeTab === 'local') { blLan.activeTab = 'solo'; }
       if (blLan.activeTab === 'local') {
         if (blOff.subMode === 'duel' && blOff.screen === 'play') {
@@ -5375,7 +5734,7 @@ Changing to channel six eight. Over.` },
               </div>
               <div class="flex items-center gap-2">
                 ${bestVal ? `<div class="px-3 py-1.5 rounded-xl bg-black/25 text-xs font-extrabold">🏆 Kỷ lục: ${bestVal.toLocaleString('vi-VN')} ${bestUnit}</div>` : ''}
-                <button type="button" onclick="toggleBlMute()" class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-sm font-bold" title="Bật/tắt âm thanh">${blPref.muted ? '🔇' : '🔊'}</button>
+                ${blBgmBtnHtml('hero')}<button type="button" onclick="toggleBlMute()" class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-sm font-bold" title="Bật/tắt âm thanh">${blPref.muted ? '🔇' : '🔊'}</button>
               </div>
             </div>
 
@@ -5521,7 +5880,7 @@ Changing to channel six eight. Over.` },
                   <span class="text-sm font-black">
                     ${blPref.mode === 'gold' ? '🪙 ' + blState.gold.toLocaleString('vi-VN') : '⭐ ' + blState.score.toLocaleString('vi-VN')}
                   </span>
-                  <button type="button" onclick="toggleBlMute()" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs font-bold">${blPref.muted ? '🔇' : '🔊'}</button>
+                  ${blBgmBtnHtml()}<button type="button" onclick="toggleBlMute()" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs font-bold">${blPref.muted ? '🔇' : '🔊'}</button>
                   <button type="button" onclick="exitBlooketToLobby()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-bold hover:bg-red-500/10">Thoát</button>
                 </div>
               </div>
@@ -9170,6 +9529,7 @@ Changing to channel six eight. Over.` },
 
     async function blOnlStartGame() {
       if (!blOnlIsHost() || !blOnl.room || blOnl.starting) return;
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
       blOnl.starting = true;
       blOnl.err = '';
       const sb = document.getElementById('blOnlStartBtn');
@@ -9325,7 +9685,7 @@ Changing to channel six eight. Over.` },
         if (blOnl.room.mode === 'gold' && blOnl.room.ends_at) {
           const left = Math.max(0, Math.ceil((Date.parse(blOnl.room.ends_at) - Date.now()) / 1000));
           const el = document.getElementById('blOnlGoldClock');
-          if (el) el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+          if (el) el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (left <= 30 && typeof blBgmSync === 'function' && blMusic.mode === 'battle') blBgmSync();
           if (left <= 0 && blOnlIsHost()) blOnlEndGame();
         } else if (blOnl.room.mode === 'speed' && blOnl.room.round_started_at) {
           const leftMs = Math.max(0, 18000 - (Date.now() - Date.parse(blOnl.room.round_started_at)));
@@ -9709,6 +10069,7 @@ Changing to channel six eight. Over.` },
     }
 
     function renderBlOnl() {
+      if (typeof blBgmSync === 'function') setTimeout(blBgmSync, 0);
       const mount = blGetMount();
       if (!mount) return;
       const uid = blOnlMyUid();
@@ -9726,7 +10087,7 @@ Changing to channel six eight. Over.` },
                 </div>
                 <p class="text-xs sm:text-sm text-white/90 mt-1 mb-0">Khác WiFi vẫn mời bạn đang <b>🟢 Online</b> vào đấu Gold Quest / Đua Tốc Độ thật!</p>
               </div>
-              <button type="button" onclick="blOnlFetchOpenRooms(true);hhFetchLiveCommunity();" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold cursor-pointer">↻ Làm mới</button>
+              <div class="flex items-center gap-1.5">${blBgmBtnHtml('hero')}<button type="button" onclick="blOnlFetchOpenRooms(true);hhFetchLiveCommunity();" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold cursor-pointer">↻ Làm mới</button></div>
             </div>
 
             ${playTabs}
@@ -9896,7 +10257,7 @@ Changing to channel six eight. Over.` },
                     ? `<span id="blOnlGoldClock" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 font-mono text-sm font-black">${String(Math.floor(leftSec / 60)).padStart(2, '0')}:${String(leftSec % 60).padStart(2, '0')}</span>`
                     : `<span id="blOnlAnsCnt" class="text-xs font-bold text-[var(--muted-foreground)]">Đã trả lời: ${doneCount}/${blOnl.players.length}</span>`
                   }
-                  <span id="blOnlSyncBadge" class="hidden sm:inline text-[11px] font-bold text-emerald-600">${blOnl.lastSyncText ? `🟢 #${blOnl.syncSeq}` : '🟢'}</span>
+                  <span id="blOnlSyncBadge" class="hidden sm:inline text-[11px] font-bold text-emerald-600">${blOnl.lastSyncText ? `🟢 #${blOnl.syncSeq}` : '🟢'}</span>${blBgmBtnHtml()}
                   <span id="blOnlMyGoldHeader" class="text-sm font-black">${isGold ? '🪙 ' + blOnl.myGold.toLocaleString('vi-VN') : '⭐ ' + blOnl.myScore.toLocaleString('vi-VN')}</span>
                   ${isHost ? `<button type="button" onclick="blOnlEndGame()" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-600 text-xs font-bold cursor-pointer">Kết thúc</button>` : `<button type="button" onclick="blOnlLeaveRoom()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer">Thoát</button>`}
                 </div>
