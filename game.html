@@ -810,6 +810,121 @@
       to { height: 11px; }
     }
     .bl-bgm-btn.off .bl-bgm-eq i { animation: none; height: 3px; opacity: 0.45; }
+    /* ==================== SMARTESTCOUNTRY-STYLE 1v1 ELO ARENA ==================== */
+    .sc-hero {
+      border-radius: 18px;
+      padding: 18px 20px;
+      color: #f8fafc;
+      background: radial-gradient(circle at top right, rgba(99,102,241,0.42), transparent 55%),
+                  linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
+      border: 1px solid rgba(148,163,184,0.22);
+      box-shadow: 0 14px 32px -14px rgba(15,23,42,0.7);
+    }
+    .sc-find-btn {
+      width: 100%;
+      padding: 15px 20px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: #0f172a;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: none;
+      border-bottom: 5px solid #b45309;
+      box-shadow: 0 8px 22px rgba(245,158,11,0.38);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .sc-find-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(245,158,11,0.5); }
+    .sc-find-btn:active { transform: translateY(3px); border-bottom-width: 2px; }
+    .sc-team-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 700;
+      border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .sc-team-pill:hover { background: rgba(255,255,255,0.18); }
+    .sc-team-pill.active {
+      background: #fff; color: #0f172a; border-color: #fde047;
+      box-shadow: 0 0 0 2px rgba(253,224,71,0.35);
+    }
+    .sc-vs-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      border: 1px solid rgba(148,163,184,0.2);
+    }
+    .sc-player-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .sc-player-side.right { flex-direction: row-reverse; text-align: right; }
+    .sc-dots { display: flex; gap: 4px; margin-top: 4px; }
+    .sc-player-side.right .sc-dots { justify-content: flex-end; }
+    .sc-dot {
+      width: 11px; height: 11px; border-radius: 999px;
+      background: rgba(148,163,184,0.28);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .sc-dot.ok { background: #10b981; border-color: #6ee7b7; box-shadow: 0 0 6px rgba(16,185,129,0.7); }
+    .sc-dot.bad { background: #ef4444; border-color: #fca5a5; }
+    .sc-dot.locked { background: #f59e0b; border-color: #fde68a; }
+    .sc-radar {
+      width: 76px; height: 76px; border-radius: 999px; margin: 0 auto;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(99,102,241,0.15);
+      border: 2px solid #818cf8;
+      font-size: 32px;
+    }
+    .sc-radar::after {
+      content: ""; position: absolute; inset: -10px; border-radius: 999px;
+      border: 2px solid #818cf8; opacity: 0;
+      animation: scRadar 1.8s ease-out infinite;
+    }
+    @keyframes scRadar {
+      0% { transform: scale(0.8); opacity: 0.75; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .sc-vs-splash {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center;
+      padding: 28px 18px; border-radius: 20px; color: #fff; text-align: center;
+      background: radial-gradient(circle at center, rgba(245,158,11,0.28), transparent 60%),
+                  linear-gradient(135deg, #0f172a 0%, #312e81 50%, #701a75 100%);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .sc-elo-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(253,224,71,0.18); color: #fde047; border: 1px solid rgba(253,224,71,0.35);
+    }
+    .sc-lb-grid {
+      display: grid; grid-template-columns: 1fr; gap: 12px;
+    }
+    @media (min-width: 768px) {
+      .sc-lb-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .sc-opt-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 14px 16px; border-radius: 14px;
+      text-align: left; font-size: 14px; font-weight: 700;
+      border: 2px solid var(--border);
+      background: var(--card); color: var(--foreground);
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .sc-opt-btn:hover:not(:disabled) { border-color: #6366f1; transform: translateY(-1px); background: var(--accent); }
+    .sc-opt-btn:disabled { cursor: default; }
+    .sc-opt-btn.picked { border-color: #f59e0b; background: rgba(245,158,11,0.12); }
+    .sc-opt-btn.right { border-color: #10b981; background: rgba(16,185,129,0.16); color: var(--foreground); }
+    .sc-opt-btn.wrong { border-color: #ef4444; background: rgba(239,68,68,0.16); color: var(--foreground); }
+    .sc-opt-btn.dim { opacity: 0.55; }
   </style>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -868,7 +983,7 @@
       blClearTimer();
       blLanClearClock();
       blOffClearTimer();
-      if (typeof blBgmStop === 'function') blBgmStop();
+      if (typeof blBgmStop === 'function') blBgmStop(); if (typeof scStopTimers === 'function') scStopTimers();
       blState.screen = 'lobby';
       blOff.screen = 'lobby';
       renderBlooket();
@@ -1149,6 +1264,13 @@
     function blBgmDesiredMode() {
       if (!blPref.bgm || blPref.muted || document.visibilityState === 'hidden') return 'off';
       if (typeof curSub !== 'undefined' && curSub !== 'game') return 'off';
+      if (typeof blLan !== 'undefined' && blLan.activeTab === 'arena' && typeof sc !== 'undefined' && sc.match) {
+        if (sc.screen === 'play' || sc.screen === 'vs') {
+          if (sc.screen === 'vs' || Number(sc.match.round_idx) >= 3) return 'intense';
+          return 'battle';
+        }
+        return 'off';
+      }
       if (typeof blLan !== 'undefined' && blLan.activeTab === 'lan' && typeof blOnl !== 'undefined' && blOnl.room) {
         if (blOnl.screen === 'play' || blOnl.screen === 'chest') {
           if (blOnl.room.mode === 'speed') return 'intense';
@@ -1700,6 +1822,7 @@
         }
         return;
       }
+      if (blLan.activeTab === 'arena') { renderScArena(); return; }
       if (blLan.activeTab === 'lan') { renderBlOnl(); return; }
       const mount = blGetMount();
       if (!mount) return;
@@ -2567,6 +2690,7 @@
 
     function switchBlPlayTab(tab) {
       blLan.activeTab = tab;
+      if (tab === 'arena') { if (typeof scLoadStatsAndLb === 'function') scLoadStatsAndLb(); renderBlooket(); return; }
       if (tab === 'lan') { if (typeof blOnlFetchOpenRooms === 'function') blOnlFetchOpenRooms(); renderBlooket(); return; }
       if (tab === 'lan' && blLanIsHttpServed() && blLan.connState === 'idle') {
         blLanConnect();
@@ -3311,8 +3435,9 @@
     function blPlayTabsHtml(active) {
       return `
         <div class="bl-play-tabs">
-          <button type="button" onclick="switchBlPlayTab('solo')" class="bl-play-tab ${active === 'solo' ? 'active' : ''}">👤 Chơi một mình (vs Bot)</button>
-          <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🌐 Đấu Online</button>
+          <button type="button" onclick="switchBlPlayTab('arena')" class="bl-play-tab ${active === 'arena' ? 'active' : ''}">⚔️ Đối kháng 1v1 (Elo)</button>
+          <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🪙 Phòng Gold / Tốc Độ</button>
+          <button type="button" onclick="switchBlPlayTab('solo')" class="bl-play-tab ${active === 'solo' ? 'active' : ''}">👤 Chơi một mình</button>
         </div>
       `;
     }
@@ -3660,6 +3785,11 @@
     document.addEventListener('keydown', e => {
       if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
       if (curSub !== 'game' || (curCourse !== 'ttll' && curCourse !== 'dv')) return;
+      if (blLan.activeTab === 'arena') {
+        const map = { '1':0, '2':1, '3':2, '4':3, 'a':0, 'b':1, 'c':2, 'd':3, 'A':0, 'B':1, 'C':2, 'D':3 };
+        if (sc.screen === 'play' && !sc.myLocked && e.key in map) { e.preventDefault(); scSubmitAnswer(map[e.key]); }
+        return;
+      }
       if (blLan.activeTab === 'lan') {
         const map = { '1':0, '2':1, '3':2, '4':3, 'a':0, 'b':1, 'c':2, 'd':3, 'A':0, 'B':1, 'C':2, 'D':3 };
         if (blOnl.screen === 'play' && !blOnl.locked && e.key in map) { e.preventDefault(); blOnlAnswer(map[e.key]); }
@@ -6268,6 +6398,926 @@
       }
     }
 
+    // ==================== SMARTESTCOUNTRY-STYLE 1v1 ELO ARENA ====================
+    const SC_TEAMS = [
+      { code: 'dk',   icon: '⚓', name: 'Điều khiển', short: 'ĐK' },
+      { code: 'hh',   icon: '🧭', name: 'Hàng hải',   short: 'HH' },
+      { code: 'ttll', icon: '📡', name: 'TTLL',       short: 'TTLL' },
+      { code: 'dt',   icon: '⚡', name: 'Điện - ĐT',  short: 'Đ-ĐT' },
+      { code: 'mt',   icon: '⚙️', name: 'Máy tàu',    short: 'MT' },
+      { code: 'kt',   icon: '🚢', name: 'Kinh tế HH', short: 'KT' },
+    ];
+    const SC_BOT_RIVALS = [
+      { name: 'Thuyền phó Minh', avatar: '🦈', team: 'hh', elo: 1215, acc: 0.72 },
+      { name: 'Sĩ quan Radio An', avatar: '📡', team: 'ttll', elo: 1185, acc: 0.68 },
+      { name: 'Kỹ sư Hùng', avatar: '⚙️', team: 'mt', elo: 1240, acc: 0.76 },
+      { name: 'Hoa tiêu Trang', avatar: '🐬', team: 'dk', elo: 1160, acc: 0.64 },
+      { name: 'Cơ phó Nam', avatar: '🦅', team: 'dt', elo: 1290, acc: 0.80 },
+    ];
+
+    const sc = {
+      screen: 'entry',   // 'entry' | 'queue' | 'vs' | 'play' | 'end'
+      scope: 'both',     // 'both' | 'ttll' | 'dv'
+      joinCode: '',
+      err: '',
+      match: null,       // authoritative sc_matches row (or synthetic bot match)
+      isBot: false,
+      myTeam: 'dk',
+      myElo: 1200,
+      myWins: 0,
+      myLosses: 0,
+      myDraws: 0,
+      lbPlayers: [],
+      lbTeams: [],
+      lbLoaded: false,
+      // Active duel local UI
+      curRound: -1,
+      curQ: null,
+      curOpts: [],
+      curCorrect: 0,
+      curOptMap: [],
+      myPicked: -1,
+      myLocked: false,
+      myAnswerMs: 0,
+      roundShownAt: 0,
+      queueStartedAt: 0,
+      vsTimer: null,
+      clockHandle: null,
+      botAnswerTimer: null,
+      botNextTimer: null,
+      _syncing: false,
+      _syncStartedAt: 0,
+      _lastTouchAt: 0,
+      _globalLoop: false,
+      seenChallengeIds: new Set(),
+      pendingChallenge: null,
+      endCelebratedId: '',
+    };
+
+    function scTeamInfo(code) {
+      return SC_TEAMS.find(t => t.code === code) || SC_TEAMS[0];
+    }
+
+    function scMyUid() {
+      const s = typeof hhSbGetSession === 'function' ? hhSbGetSession() : null;
+      return s ? s.user.id : '';
+    }
+
+    function scFindQ(id) {
+      const all = (BL_BANK.ttll || []).concat(BL_BANK.dv || []);
+      return all.find(x => x.id === id) || null;
+    }
+
+    function scPick5Ids(scope) {
+      const pool = blShuffle(blGetPool(scope, 'all'));
+      return pool.slice(0, 5).map(q => q.id);
+    }
+
+    function scAmP1() {
+      if (!sc.match) return true;
+      if (sc.isBot) return true;
+      return sc.match.p1_id === scMyUid();
+    }
+
+    function scMyAndOpp() {
+      const m = sc.match;
+      if (!m) return { me: {}, opp: {} };
+      const p1 = {
+        id: m.p1_id, name: m.p1_name || 'Người chơi 1', avatar: m.p1_avatar || '🐙',
+        team: m.p1_team || 'dk', elo: m.p1_elo || 1200,
+        score: m.p1_score || 0, ms: m.p1_ms || 0,
+        answers: Array.isArray(m.p1_answers) ? m.p1_answers : [],
+        delta: m.elo_delta_p1 || 0,
+      };
+      const p2 = {
+        id: m.p2_id, name: m.p2_name || 'Đối thủ', avatar: m.p2_avatar || '🦈',
+        team: m.p2_team || 'hh', elo: m.p2_elo || 1200,
+        score: m.p2_score || 0, ms: m.p2_ms || 0,
+        answers: Array.isArray(m.p2_answers) ? m.p2_answers : [],
+        delta: m.elo_delta_p2 || 0,
+      };
+      return scAmP1() ? { me: p1, opp: p2 } : { me: p2, opp: p1 };
+    }
+
+    function scStopTimers() {
+      if (sc.vsTimer) { clearTimeout(sc.vsTimer); sc.vsTimer = null; }
+      if (sc.clockHandle) { clearInterval(sc.clockHandle); sc.clockHandle = null; }
+      if (sc.botAnswerTimer) { clearTimeout(sc.botAnswerTimer); sc.botAnswerTimer = null; }
+      if (sc.botNextTimer) { clearTimeout(sc.botNextTimer); sc.botNextTimer = null; }
+    }
+
+    function scStartClock() {
+      if (sc.clockHandle) clearInterval(sc.clockHandle);
+      sc.clockHandle = setInterval(() => {
+        if (sc.screen === 'queue') {
+          const el = document.getElementById('scQueueSec');
+          if (el) el.textContent = Math.max(0, Math.floor((Date.now() - sc.queueStartedAt) / 1000)) + 's';
+          const btnWrap = document.getElementById('scQueueBotHint');
+          if (btnWrap && Date.now() - sc.queueStartedAt > 4000) btnWrap.classList.remove('hidden');
+          return;
+        }
+        if (sc.screen !== 'play' || !sc.match) return;
+        const startMs = sc.roundShownAt || Date.parse(sc.match.round_started_at || '') || Date.now();
+        const leftMs = Math.max(0, 15000 - (Date.now() - startMs));
+        const fill = document.getElementById('scTimerFill');
+        const txt = document.getElementById('scTimerTxt');
+        if (fill) {
+          const pct = (leftMs / 15000) * 100;
+          fill.style.width = pct + '%';
+          fill.style.backgroundColor = pct > 45 ? '#10b981' : (pct > 20 ? '#f59e0b' : '#ef4444');
+        }
+        if (txt) txt.textContent = (leftMs / 1000).toFixed(1) + 's';
+        if (leftMs <= 0 && !sc.myLocked) scSubmitAnswer(-1);
+        if (!sc.isBot && sc.match.status === 'playing' && sc.match.round_started_at) {
+          if (Date.now() - Date.parse(sc.match.round_started_at) > 17000) {
+            hhSbFetch('/rest/v1/rpc/hh_sc_force_advance', {
+              method: 'POST', auth: true, body: JSON.stringify({ p_match: sc.match.id }),
+            }).then(m => { if (m && m.id) scApplyMatchState(m); }).catch(() => {});
+          }
+        }
+      }, 100);
+    }
+
+    async function scLoadStatsAndLb() {
+      const uid = scMyUid();
+      if (!(location.protocol === 'https:' || location.protocol === 'http:')) return;
+      try {
+        const rows = await hhSbFetch(
+          '/rest/v1/user_profiles?select=user_id,display_name,avatar,team_code,elo,sc_wins,sc_losses,sc_draws,last_seen,current_activity&order=elo.desc,sc_wins.desc&limit=50',
+          { method: 'GET', auth: false, timeoutMs: 6000 }
+        );
+        const list = Array.isArray(rows) ? rows : [];
+        sc.lbPlayers = list;
+        sc.lbLoaded = true;
+        if (uid) {
+          const me = list.find(r => r.user_id === uid);
+          if (me) {
+            sc.myTeam = me.team_code || sc.myTeam;
+            sc.myElo = Number(me.elo) || 1200;
+            sc.myWins = Number(me.sc_wins) || 0;
+            sc.myLosses = Number(me.sc_losses) || 0;
+            sc.myDraws = Number(me.sc_draws) || 0;
+          }
+        }
+        // Build Team/Faculty leaderboard (SmartestCountry style!)
+        const agg = new Map();
+        for (const t of SC_TEAMS) agg.set(t.code, { ...t, members: 0, eloSum: 0, wins: 0, losses: 0, draws: 0 });
+        for (const p of list) {
+          const tc = agg.has(p.team_code) ? p.team_code : 'dk';
+          const bucket = agg.get(tc);
+          bucket.members++;
+          bucket.eloSum += Number(p.elo) || 1200;
+          bucket.wins += Number(p.sc_wins) || 0;
+          bucket.losses += Number(p.sc_losses) || 0;
+          bucket.draws += Number(p.sc_draws) || 0;
+        }
+        sc.lbTeams = Array.from(agg.values())
+          .map(b => ({
+            ...b,
+            avgElo: b.members ? Math.round(b.eloSum / b.members) : 1200,
+            winRate: (b.wins + b.losses) > 0 ? Math.round((b.wins / (b.wins + b.losses)) * 100) : 0,
+          }))
+          .sort((a, b) => (b.members > 0) - (a.members > 0) || b.avgElo - a.avgElo || b.wins - a.wins);
+        if (blLan.activeTab === 'arena' && sc.screen === 'entry') renderBlooket();
+      } catch {}
+    }
+
+    async function scSetTeam(code) {
+      sc.myTeam = code;
+      renderBlooket();
+      const uid = scMyUid();
+      if (!uid) return;
+      try {
+        await hhSbFetch(`/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(uid)}`, {
+          method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ team_code: code }),
+        });
+        scLoadStatsAndLb();
+      } catch {}
+    }
+
+    function scPrepRound(roundIdx) {
+      if (!sc.match) return;
+      const qIds = Array.isArray(sc.match.q_ids) ? sc.match.q_ids : [];
+      const qObj = scFindQ(qIds[roundIdx]) || scFindQ(qIds[0]);
+      if (!qObj) return;
+      const tagged = qObj.o.map((txt, i) => ({ txt, ok: i === qObj.a, origIdx: i }));
+      // Deterministic-feeling shuffle per player
+      const sh = blShuffle(tagged);
+      sc.curRound = roundIdx;
+      sc.curQ = qObj;
+      sc.curOpts = sh.map(x => x.txt);
+      sc.curCorrect = sh.findIndex(x => x.ok);
+      sc.curOptMap = sh.map(x => x.origIdx);
+      sc.myPicked = -1;
+      sc.myLocked = false;
+      sc.myAnswerMs = 0;
+      sc.roundShownAt = Date.now();
+      if (sc.botAnswerTimer) { clearTimeout(sc.botAnswerTimer); sc.botAnswerTimer = null; }
+      if (sc.isBot && sc.match.botRival) {
+        const delayMs = 1700 + Math.floor(Math.random() * 4800);
+        sc.botAnswerTimer = setTimeout(() => scBotAnswerRound(roundIdx), delayMs);
+      }
+    }
+
+    function scEnterVsAndPlay(m) {
+      sc.match = m;
+      sc.err = '';
+      sc.screen = 'vs';
+      sc.curRound = -1;
+      sc.endCelebratedId = '';
+      if (curSub !== 'game') openCourse(curCourse === 'dv' ? 'dv' : 'ttll', 'game');
+      blLan.activeTab = 'arena';
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
+      blSound('chest');
+      renderBlooket();
+      if (sc.vsTimer) clearTimeout(sc.vsTimer);
+      sc.vsTimer = setTimeout(() => {
+        if (sc.match && sc.match.id === m.id && sc.screen === 'vs') {
+          sc.screen = 'play';
+          scPrepRound(Number(sc.match.round_idx) || 0);
+          scStartClock();
+          renderBlooket();
+        }
+      }, 1700);
+    }
+
+    function scApplyMatchState(m) {
+      if (!m || !m.id) return;
+      const prevStatus = sc.match ? sc.match.status : '';
+      const prevRound = sc.curRound;
+      sc.match = m;
+
+      if (m.status === 'cancelled') {
+        scStopTimers();
+        sc.match = null; sc.screen = 'entry';
+        renderBlooket();
+        return;
+      }
+
+      if (m.status === 'waiting') {
+        sc.screen = 'queue';
+        if (blLan.activeTab === 'arena') renderBlooket();
+        return;
+      }
+
+      if (m.status === 'finished') {
+        if (sc.screen !== 'end') {
+          scStopTimers();
+          sc.screen = 'end';
+          const { me } = scMyAndOpp();
+          const won = m.winner_id && m.winner_id === me.id;
+          if (sc.endCelebratedId !== m.id) {
+            sc.endCelebratedId = m.id;
+            if (won) { blSound('win'); blConfetti(42); }
+            else if (!m.winner_id) blSound('chest');
+            else blSound('bad');
+          }
+          if (!sc.isBot) scLoadStatsAndLb();
+          renderBlooket();
+        }
+        return;
+      }
+
+      // status === 'playing'
+      if (prevStatus !== 'playing' && sc.screen !== 'vs' && sc.screen !== 'play') {
+        scEnterVsAndPlay(m);
+        return;
+      }
+      if (sc.screen === 'play' && Number(m.round_idx) > prevRound) {
+        scPrepRound(Number(m.round_idx));
+        renderBlooket();
+      } else if (sc.screen === 'play') {
+        // Soft-update opponent live status without flickering question!
+        const { opp } = scMyAndOpp();
+        const oppDone = opp.answers.some(a => Number(a.r) === Number(m.round_idx));
+        const oppSt = document.getElementById('scOppStatus');
+        if (oppSt) oppSt.textContent = oppDone ? '✅ Đã chốt' : '⏳ Đang chọn…';
+        const oppDot = document.getElementById('scOppDot_' + Number(m.round_idx));
+        if (oppDot && oppDone && !oppDot.classList.contains('ok') && !oppDot.classList.contains('bad')) {
+          oppDot.classList.add('locked');
+        }
+        const mySc = document.getElementById('scMyScoreTxt');
+        const opSc = document.getElementById('scOppScoreTxt');
+        const { me } = scMyAndOpp();
+        if (mySc) mySc.textContent = `${me.score}/5`;
+        if (opSc) opSc.textContent = `${opp.score}/5`;
+      }
+    }
+
+    async function scStartMatchmake() {
+      const uid = scMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return; }
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
+      sc.err = '';
+      sc.isBot = false;
+      try {
+        const qIds = scPick5Ids(sc.scope);
+        const m = await hhSbFetch('/rest/v1/rpc/hh_sc_matchmake', {
+          method: 'POST', auth: true,
+          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds }),
+        });
+        sc.match = m;
+        sc.queueStartedAt = Date.now();
+        sc._lastTouchAt = Date.now();
+        if (m.status === 'playing') {
+          scEnterVsAndPlay(m);
+        } else {
+          sc.screen = 'queue';
+          scStartClock();
+          renderBlooket();
+        }
+      } catch (e) {
+        sc.err = 'Không tìm được trận: ' + e.message;
+        renderBlooket();
+      }
+    }
+
+    async function scCreatePrivate(targetUid) {
+      const uid = scMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return; }
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
+      sc.err = '';
+      sc.isBot = false;
+      try {
+        const qIds = scPick5Ids(sc.scope);
+        const m = await hhSbFetch('/rest/v1/rpc/hh_sc_create_private', {
+          method: 'POST', auth: true,
+          body: JSON.stringify({ p_scope: sc.scope, p_q_ids: qIds, p_target: targetUid || null }),
+        });
+        sc.match = m;
+        sc.queueStartedAt = Date.now();
+        sc._lastTouchAt = Date.now();
+        sc.screen = 'queue';
+        blLan.activeTab = 'arena';
+        if (curSub !== 'game') openCourse(curCourse === 'dv' ? 'dv' : 'ttll', 'game');
+        scStartClock();
+        renderBlooket();
+        if (targetUid && typeof blOnlToast === 'function') blOnlToast('⚔️ Đã gửi lời thách đấu 1v1!', true);
+      } catch (e) {
+        sc.err = 'Không tạo được kèo: ' + e.message;
+        renderBlooket();
+      }
+    }
+
+    async function scJoinCode(rawCode) {
+      const uid = scMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return; }
+      const code = String(rawCode || sc.joinCode || '').replace(/\D/g, '').trim();
+      if (!code) { sc.err = 'Nhập mã kèo 4 số!'; renderBlooket(); return; }
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
+      sc.err = '';
+      sc.isBot = false;
+      try {
+        const m = await hhSbFetch('/rest/v1/rpc/hh_sc_join_code', {
+          method: 'POST', auth: true,
+          body: JSON.stringify({ p_code: code }),
+        });
+        sc.pendingChallenge = null;
+        scRenderChallengeToast();
+        if (m.status === 'playing') scEnterVsAndPlay(m);
+        else { sc.match = m; sc.screen = 'queue'; scStartClock(); renderBlooket(); }
+      } catch (e) {
+        sc.err = e.message || 'Không vào được kèo đấu.';
+        renderBlooket();
+      }
+    }
+
+    async function scCancelQueue() {
+      const m = sc.match;
+      scStopTimers();
+      sc.match = null; sc.isBot = false; sc.screen = 'entry'; sc.err = '';
+      renderBlooket();
+      if (m && !m.isBot && m.id && m.status === 'waiting') {
+        hhSbFetch('/rest/v1/rpc/hh_sc_cancel', {
+          method: 'POST', auth: true, body: JSON.stringify({ p_match: m.id }),
+        }).catch(() => {});
+      }
+    }
+
+    function scStartBotDuel() {
+      if (sc.match && !sc.isBot && sc.match.status === 'waiting') {
+        hhSbFetch('/rest/v1/rpc/hh_sc_cancel', {
+          method: 'POST', auth: true, body: JSON.stringify({ p_match: sc.match.id }),
+        }).catch(() => {});
+      }
+      if (typeof blEnsureAudio === 'function') blEnsureAudio();
+      const acc = hhGetActiveAcc();
+      const rival = SC_BOT_RIVALS[Math.floor(Math.random() * SC_BOT_RIVALS.length)];
+      const qIds = scPick5Ids(sc.scope);
+      sc.isBot = true;
+      sc.err = '';
+      const m = {
+        id: 'bot_' + Date.now(),
+        code: '',
+        scope: sc.scope,
+        status: 'playing',
+        q_ids: qIds,
+        p1_id: scMyUid() || 'local_me',
+        p1_name: acc.name || 'Bạn',
+        p1_avatar: acc.avatar || '🐙',
+        p1_team: sc.myTeam,
+        p1_elo: sc.myElo,
+        p1_answers: [],
+        p1_score: 0,
+        p1_ms: 0,
+        p2_id: 'bot_rival',
+        p2_name: rival.name + ' (Bot)',
+        p2_avatar: rival.avatar,
+        p2_team: rival.team,
+        p2_elo: rival.elo,
+        p2_answers: [],
+        p2_score: 0,
+        p2_ms: 0,
+        round_idx: 0,
+        round_started_at: new Date(Date.now() + 1700).toISOString(),
+        winner_id: null,
+        elo_delta_p1: 0,
+        elo_delta_p2: 0,
+        botRival: rival,
+      };
+      scEnterVsAndPlay(m);
+    }
+
+    function scBotAnswerRound(rIdx) {
+      if (!sc.isBot || !sc.match || sc.match.status !== 'playing' || sc.match.round_idx !== rIdx) return;
+      if (sc.match.p2_answers.some(a => a.r === rIdx)) return;
+      const ok = Math.random() < (sc.match.botRival?.acc || 0.68);
+      const ms = 1600 + Math.floor(Math.random() * 5200);
+      const qObj = scFindQ(sc.match.q_ids[rIdx]);
+      const pick = ok ? (qObj ? qObj.a : 0) : ((qObj ? qObj.a : 0) + 1) % 4;
+      sc.match.p2_answers.push({ r: rIdx, pick, ok, ms });
+      if (ok) sc.match.p2_score++;
+      sc.match.p2_ms += ok ? ms : 15000;
+      const oppSt = document.getElementById('scOppStatus');
+      if (oppSt) oppSt.textContent = '✅ Đã chốt';
+      const oppDot = document.getElementById('scOppDot_' + rIdx);
+      if (oppDot) oppDot.classList.add('locked');
+      scCheckBotAdvance();
+    }
+
+    function scCheckBotAdvance() {
+      if (!sc.isBot || !sc.match || sc.match.status !== 'playing') return;
+      const r = sc.match.round_idx;
+      const p1Done = sc.match.p1_answers.some(a => a.r === r);
+      const p2Done = sc.match.p2_answers.some(a => a.r === r);
+      if (p1Done && p2Done) {
+        if (sc.botNextTimer) clearTimeout(sc.botNextTimer);
+        sc.botNextTimer = setTimeout(() => {
+          if (!sc.isBot || !sc.match || sc.match.status !== 'playing') return;
+          if (r >= 4) {
+            const m = sc.match;
+            if (m.p1_score > m.p2_score || (m.p1_score === m.p2_score && m.p1_ms < m.p2_ms)) m.winner_id = m.p1_id;
+            else if (m.p2_score > m.p1_score || (m.p1_score === m.p2_score && m.p2_ms < m.p1_ms)) m.winner_id = m.p2_id;
+            else m.winner_id = null;
+            m.status = 'finished';
+            scApplyMatchState(m);
+          } else {
+            sc.match.round_idx = r + 1;
+            scPrepRound(r + 1);
+            renderBlooket();
+          }
+        }, 1200);
+      }
+    }
+
+    async function scSubmitAnswer(pickIdx) {
+      if (sc.myLocked || sc.screen !== 'play' || !sc.match) return;
+      sc.myLocked = true;
+      sc.myPicked = pickIdx;
+      const ms = Math.min(15000, Math.max(0, Date.now() - sc.roundShownAt));
+      sc.myAnswerMs = ms;
+      const ok = pickIdx === sc.curCorrect;
+      const origPick = pickIdx >= 0 ? sc.curOptMap[pickIdx] : -1;
+      if (ok) { blSound('right'); blConfetti(14); } else blSound('wrong');
+      renderBlooket();
+
+      if (sc.isBot) {
+        const r = sc.match.round_idx;
+        sc.match.p1_answers.push({ r, pick: origPick, ok, ms });
+        if (ok) sc.match.p1_score++;
+        sc.match.p1_ms += ok ? ms : 15000;
+        scCheckBotAdvance();
+        return;
+      }
+
+      try {
+        const m = await hhSbFetch('/rest/v1/rpc/hh_sc_submit_answer', {
+          method: 'POST', auth: true,
+          body: JSON.stringify({ p_match: sc.match.id, p_round: sc.match.round_idx, p_pick: origPick, p_ok: ok, p_ms: ms }),
+        });
+        if (m && m.id) scApplyMatchState(m);
+      } catch (e) {
+        sc.err = 'Lỗi gửi đáp án: ' + e.message;
+      }
+    }
+
+    async function scSyncMatch() {
+      if (!sc.match || sc.isBot || !['queue', 'vs', 'play'].includes(sc.screen)) return;
+      if (sc._syncing) {
+        if (Date.now() - (sc._syncStartedAt || 0) > 4500) sc._syncing = false;
+        else return;
+      }
+      sc._syncing = true;
+      sc._syncStartedAt = Date.now();
+      try {
+        if (sc.screen === 'queue' && Date.now() - sc._lastTouchAt > 8000) {
+          sc._lastTouchAt = Date.now();
+          hhSbFetch('/rest/v1/rpc/hh_sc_touch', { method: 'POST', auth: true, body: JSON.stringify({ p_match: sc.match.id }) }).catch(() => {});
+        }
+        const rows = await hhSbFetch(
+          `/rest/v1/sc_matches?id=eq.${encodeURIComponent(sc.match.id)}&select=*&limit=1`,
+          { method: 'GET', auth: true, timeoutMs: 4000 }
+        );
+        if (Array.isArray(rows) && rows[0]) scApplyMatchState(rows[0]);
+      } catch {} finally {
+        sc._syncing = false;
+      }
+    }
+
+    async function scPollChallenges() {
+      const uid = scMyUid();
+      if (!uid || document.visibilityState === 'hidden') return;
+      if (sc.screen === 'play' || sc.screen === 'vs' || sc.screen === 'queue') return;
+      try {
+        const sinceIso = new Date(Date.now() - 90 * 1000).toISOString();
+        const rows = await hhSbFetch(
+          `/rest/v1/sc_matches?target_id=eq.${encodeURIComponent(uid)}&status=eq.waiting&updated_at=gte.${encodeURIComponent(sinceIso)}&select=id,code,scope,p1_name,p1_avatar,p1_team,p1_elo&order=created_at.desc&limit=2`,
+          { method: 'GET', auth: true, timeoutMs: 4000 }
+        );
+        if (!Array.isArray(rows) || !rows.length) return;
+        const fresh = rows.find(c => !sc.seenChallengeIds.has(c.id));
+        if (fresh) {
+          sc.seenChallengeIds.add(fresh.id);
+          sc.pendingChallenge = fresh;
+          blSound('chest');
+          scRenderChallengeToast();
+        }
+      } catch {}
+    }
+
+    function scDismissChallenge() {
+      sc.pendingChallenge = null;
+      scRenderChallengeToast();
+    }
+
+    function scRenderChallengeToast() {
+      let el = document.getElementById('scChallengeToast');
+      const ch = sc.pendingChallenge;
+      if (!ch) { if (el) el.remove(); return; }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'scChallengeToast';
+        el.className = 'bl-invite-toast';
+        el.style.background = 'linear-gradient(135deg,#0f172a,#312e81)';
+        document.body.appendChild(el);
+      }
+      const ti = scTeamInfo(ch.p1_team);
+      const sLbl = ch.scope === 'ttll' ? 'TTLL' : (ch.scope === 'dv' ? 'Địa văn' : 'TTLL + Địa văn');
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="text-3xl leading-none">${escHtml(ch.p1_avatar || '🐙')}</span>
+            <div>
+              <div class="text-sm font-black leading-snug">⚔️ ${escHtml(ch.p1_name)} thách đấu 1v1!</div>
+              <div class="text-[11px] text-white/85 mt-0.5">${ti.icon} ${ti.short} · Elo <b>${ch.p1_elo}</b> · ${sLbl}</div>
+            </div>
+          </div>
+          <button type="button" onclick="scDismissChallenge()" class="text-white/80 hover:text-white text-sm font-bold leading-none px-1 cursor-pointer">✕</button>
+        </div>
+        <div class="flex gap-2 mt-3">
+          <button type="button" onclick="scJoinCode('${escHtml(ch.code)}')" class="bl-btn-3d flex-1 py-2 text-xs text-slate-950" style="background:#fde047;border-bottom-color:#b45309;">⚔️ Nhận kèo ngay</button>
+          <button type="button" onclick="scDismissChallenge()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer">Bỏ qua</button>
+        </div>
+      `;
+    }
+
+    function scLeaveEnd() {
+      scStopTimers();
+      sc.match = null; sc.isBot = false; sc.screen = 'entry'; sc.err = '';
+      scLoadStatsAndLb();
+      renderBlooket();
+    }
+
+    function renderScArena() {
+      if (typeof blBgmSync === 'function') setTimeout(blBgmSync, 0);
+      const mount = blGetMount();
+      if (!mount) return;
+      const uid = scMyUid();
+      const acc = hhGetActiveAcc();
+      const myT = scTeamInfo(sc.myTeam);
+
+      if (sc.screen === 'entry') {
+        const onlineOthers = (hhOnlineUsers || []).filter(u => u.user_id !== uid);
+        const topPlayers = sc.lbPlayers.slice(0, 10);
+        mount.innerHTML = `
+          <div class="bl-wrap space-y-4">
+            <div class="sc-hero space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚔️</span>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight m-0 text-white">Đối Kháng 1v1 · Tính Elo</h2>
+                  </div>
+                  <p class="text-xs sm:text-sm text-slate-300 mt-1 mb-0">5 câu · 15 giây/câu · Đúng &amp; nhanh hơn thắng trận, cộng điểm Elo cho bạn và <b>Đội/Khoa</b>!</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${blBgmBtnHtml('hero')}
+                  <button type="button" onclick="scLoadStatsAndLb();hhFetchLiveCommunity();" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer">↻</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white/10 border border-white/15">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-3xl leading-none">${escHtml(acc.avatar || '🐙')}</span>
+                  <div>
+                    <div class="text-sm font-black text-white flex items-center gap-2">
+                      <span>${escHtml(acc.name || 'Thuyền trưởng')}</span>
+                      <span class="sc-elo-badge">⭐ Elo ${sc.myElo}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-300 mt-0.5">${myT.icon} Đội ${myT.name} · <b>${sc.myWins}T</b> / <b>${sc.myLosses}B</b> / <b>${sc.myDraws}H</b></div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${SC_TEAMS.map(t => `<button type="button" onclick="scSetTeam('${t.code}')" class="sc-team-pill ${sc.myTeam === t.code ? 'active' : ''}">${t.icon} ${t.short}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            ${blPlayTabsHtml('arena')}
+            ${sc.err ? `<div class="p-3 rounded-xl border border-rose-500/50 bg-rose-500/10 text-rose-600 text-xs font-bold">⚠️ ${escHtml(sc.err)}</div>` : ''}
+
+            <div class="bl-card space-y-4">
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button" onclick="sc.scope='both';renderBlooket();" class="bl-pill ${sc.scope === 'both' ? 'active' : ''}">Cả 2 môn (220)</button>
+                <button type="button" onclick="sc.scope='ttll';renderBlooket();" class="bl-pill ${sc.scope === 'ttll' ? 'active' : ''}">TTLL (120)</button>
+                <button type="button" onclick="sc.scope='dv';renderBlooket();" class="bl-pill ${sc.scope === 'dv' ? 'active' : ''}">Địa văn (100)</button>
+              </div>
+
+              <button type="button" onclick="scStartMatchmake()" class="sc-find-btn">⚔️ TÌM ĐỐI THỦ 1V1 NGAY</button>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onclick="scStartBotDuel()" class="bl-btn-3d py-2.5 px-4 text-xs sm:text-sm text-white" style="background:#4f46e5;border-bottom-color:#3730a3;">🤖 Đấu nhanh với Bot (Luyện tay)</button>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="scCreatePrivate(null)" class="bl-btn-3d py-2.5 px-3 text-xs text-white whitespace-nowrap" style="background:#059669;border-bottom-color:#047857;">🔑 Tạo mã kèo</button>
+                  <input type="tel" maxlength="4" placeholder="Mã 4 số" value="${escHtml(sc.joinCode)}" oninput="sc.joinCode=this.value.replace(/\\D/g,'')" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-center text-xs font-black font-mono tracking-widest" />
+                  <button type="button" onclick="scJoinCode(sc.joinCode)" class="bl-btn-3d px-3 py-2 text-xs text-white" style="background:#0284c7;border-bottom-color:#0369a1;">Vào</button>
+                </div>
+              </div>
+
+              ${onlineOthers.length ? `
+                <div class="pt-3 border-t border-[var(--border)] space-y-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">🟢 Thách đấu bạn đang online (${onlineOthers.length})</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${onlineOthers.map(u => `
+                      <div class="bl-online-row !py-1.5 !px-2.5">
+                        <span class="text-xs font-bold truncate">${escHtml(u.avatar)} ${escHtml(u.display_name)}</span>
+                        <button type="button" onclick="scCreatePrivate('${blOnlEscJs(u.user_id)}')" class="bl-invite-btn !py-1 !px-2.5 !text-[11px]">⚔️ Thách đấu</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Dual SmartestCountry Leaderboards -->
+            <div class="sc-lb-grid">
+              <div class="bl-card !p-4 space-y-2.5">
+                <div class="text-sm font-black">🏆 Xếp hạng Đội / Khoa</div>
+                <div class="space-y-1.5">
+                  ${sc.lbTeams.map((t, i) => `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${t.code === sc.myTeam ? 'border-indigo-500 bg-indigo-500/10' : 'border-[var(--border)] bg-[var(--background)]'} text-xs">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 text-center font-black">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)}</span>
+                        <span class="text-lg leading-none">${t.icon}</span>
+                        <div class="min-w-0">
+                          <div class="font-extrabold truncate">${t.name}</div>
+                          <div class="text-[10.5px] text-[var(--muted-foreground)]">${t.members} người · ${t.wins}T/${t.losses}B</div>
+                        </div>
+                      </div>
+                      <div class="text-right font-black whitespace-nowrap">⭐ ${t.avgElo}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="bl-card !p-4 space-y-2.5">
+                <div class="text-sm font-black">⭐ Top Elo Cá Nhân</div>
+                ${topPlayers.length ? `
+                  <div class="space-y-1.5">
+                    ${topPlayers.map((p, i) => {
+                      const ti = scTeamInfo(p.team_code);
+                      return `
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${p.user_id === uid ? 'border-amber-500 bg-amber-500/10' : 'border-[var(--border)] bg-[var(--background)]'} text-xs">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-5 text-center font-black">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)}</span>
+                            <span class="text-lg leading-none">${escHtml(p.avatar || '🐙')}</span>
+                            <div class="min-w-0">
+                              <div class="font-extrabold truncate">${escHtml(p.display_name)}${p.user_id === uid ? ' (Bạn)' : ''}</div>
+                              <div class="text-[10.5px] text-[var(--muted-foreground)]">${ti.icon} ${ti.short} · ${p.sc_wins || 0}T/${p.sc_losses || 0}B</div>
+                            </div>
+                          </div>
+                          <div class="font-black whitespace-nowrap">⭐ ${p.elo || 1200}</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : `<div class="text-xs text-[var(--muted-foreground)] text-center py-6">${sc.lbLoaded ? 'Chưa có trận nào — đánh trận đầu để giữ #1!' : '⏳ Đang tải bảng Elo…'}</div>`}
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (sc.screen === 'queue' && sc.match) {
+        const sLbl = sc.match.scope === 'ttll' ? 'TTLL' : (sc.match.scope === 'dv' ? 'Địa văn' : 'Cả 2 môn');
+        const elapsed = Math.max(0, Math.floor((Date.now() - sc.queueStartedAt) / 1000));
+        mount.innerHTML = `
+          <div class="bl-wrap">
+            <div class="sc-hero text-center space-y-5 py-8">
+              <div class="sc-radar">⚔️</div>
+              <div class="space-y-1">
+                <h2 class="text-xl sm:text-2xl font-black m-0 text-white">${sc.match.is_public ? 'Đang tìm đối thủ 1v1…' : 'Đang chờ bạn nhận kèo…'}</h2>
+                <div class="text-xs text-slate-300">${sLbl} · Đã tìm: <b id="scQueueSec">${elapsed}s</b></div>
+              </div>
+              ${sc.match.code ? `<div class="inline-block px-5 py-2 rounded-2xl bg-white/10 border border-white/20"><div class="text-[10px] uppercase tracking-wider text-slate-300">Mã kèo thách đấu</div><div class="text-3xl font-black font-mono tracking-widest text-amber-300">${escHtml(sc.match.code)}</div></div>` : ''}
+              <div id="scQueueBotHint" class="${elapsed >= 4 ? '' : 'hidden'} pt-1">
+                <button type="button" onclick="scStartBotDuel()" class="bl-btn-3d px-5 py-2.5 text-sm text-white" style="background:#4f46e5;border-bottom-color:#3730a3;">🤖 Đấu ngay với Bot (0 tính Elo)</button>
+              </div>
+              <div>
+                <button type="button" onclick="scCancelQueue()" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer">✕ Hủy tìm trận</button>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (sc.screen === 'vs' && sc.match) {
+        const { me, opp } = scMyAndOpp();
+        const mt = scTeamInfo(me.team), ot = scTeamInfo(opp.team);
+        mount.innerHTML = `
+          <div class="bl-wrap">
+            <div class="sc-vs-splash">
+              <div class="space-y-2">
+                <div class="text-5xl sm:text-6xl">${escHtml(me.avatar)}</div>
+                <div class="text-base sm:text-lg font-black">${escHtml(me.name)}</div>
+                <div class="text-xs text-slate-200">${mt.icon} ${mt.name}</div>
+                <div class="sc-elo-badge">⭐ ${me.elo}</div>
+              </div>
+              <div class="text-3xl sm:text-5xl font-black text-amber-300">VS</div>
+              <div class="space-y-2">
+                <div class="text-5xl sm:text-6xl">${escHtml(opp.avatar)}</div>
+                <div class="text-base sm:text-lg font-black">${escHtml(opp.name)}</div>
+                <div class="text-xs text-slate-200">${ot.icon} ${ot.name}</div>
+                <div class="sc-elo-badge">⭐ ${opp.elo}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (sc.screen === 'play' && sc.match && sc.curQ) {
+        const m = sc.match;
+        const rIdx = Number(m.round_idx) || 0;
+        const { me, opp } = scMyAndOpp();
+        const mt = scTeamInfo(me.team), ot = scTeamInfo(opp.team);
+        const oppDone = opp.answers.some(a => Number(a.r) === rIdx);
+        const renderDots = (arr, hideCurrent) => [0,1,2,3,4].map(i => {
+          const found = arr.find(a => Number(a.r) === i);
+          if (!found) return '<span class="sc-dot"></span>';
+          if (hideCurrent && i === rIdx) return `<span id="scOppDot_${i}" class="sc-dot locked"></span>`;
+          return `<span class="sc-dot ${found.ok ? 'ok' : 'bad'}"></span>`;
+        }).join('');
+        const isLast = rIdx >= 3;
+        mount.innerHTML = `
+          <div class="bl-wrap space-y-3">
+            <div class="sc-vs-bar">
+              <div class="sc-player-side">
+                <span class="text-3xl leading-none">${escHtml(me.avatar)}</span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-black truncate">${mt.icon} ${escHtml(me.name)}</div>
+                  <div class="sc-dots">${renderDots(me.answers, false)}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5"><b id="scMyScoreTxt">${me.score}/5</b> · ⭐${me.elo}</div>
+                </div>
+              </div>
+
+              <div class="text-center px-1">
+                <div class="text-[10px] font-black uppercase tracking-wider ${isLast ? 'text-amber-300' : 'text-slate-300'}">${isLast ? '🔥 Câu ' : 'Câu '}${rIdx + 1}/5</div>
+                <div id="scTimerTxt" class="text-lg sm:text-xl font-black font-mono text-white leading-tight">15.0s</div>
+                <div class="mt-1">${blBgmBtnHtml('hero')}</div>
+              </div>
+
+              <div class="sc-player-side right">
+                <span class="text-3xl leading-none">${escHtml(opp.avatar)}</span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-black truncate">${escHtml(opp.name)} ${ot.icon}</div>
+                  <div class="sc-dots">${renderDots(opp.answers, true)}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5"><b id="scOppScoreTxt">${opp.score}/5</b> · <span id="scOppStatus">${oppDone ? '✅ Đã chốt' : '⏳ Đang chọn…'}</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bl-timer-track"><div id="scTimerFill" class="bl-timer-fill" style="width:100%;background:#10b981;"></div></div>
+
+            <div class="bl-card space-y-4">
+              <div class="flex items-center justify-center gap-2 text-[11px] font-bold text-[var(--muted-foreground)]">
+                <span>${sc.curQ.s === 'ttll' ? 'Thông tin liên lạc' : 'Địa văn hàng hải'}</span>
+                ${sc.curQ.hard ? '<span class="bl-hard-badge">🔥 Nâng cao</span>' : ''}
+                ${sc.isBot ? '<span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Luyện tập vs Bot</span>' : ''}
+              </div>
+              <div class="text-center py-2 sm:py-3 text-base sm:text-xl font-black leading-snug">${escHtml(sc.curQ.q)}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${sc.curOpts.map((optTxt, i) => {
+                  let cls = 'sc-opt-btn';
+                  if (sc.myLocked) {
+                    if (i === sc.curCorrect) cls += ' right';
+                    else if (i === sc.myPicked) cls += ' wrong';
+                    else cls += ' dim';
+                  }
+                  return `<button type="button" ${sc.myLocked ? 'disabled' : ''} onclick="scSubmitAnswer(${i})" class="${cls}"><span class="w-6 h-6 rounded-md flex items-center justify-center bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-black flex-shrink-0">${i + 1}</span><span class="flex-1">${escHtml(optTxt)}</span></button>`;
+                }).join('')}
+              </div>
+              ${sc.myLocked ? `
+                <div class="rounded-xl p-3 border ${sc.myPicked === sc.curCorrect ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/50 bg-rose-500/10'} text-xs sm:text-sm space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2 font-black">
+                    <span>${sc.myPicked === sc.curCorrect ? `✅ Chính xác! (${(sc.myAnswerMs / 1000).toFixed(1)}s)` : (sc.myPicked === -1 ? '⏱ Hết giờ!' : '❌ Chưa đúng!')}</span>
+                    <span class="text-[11px] opacity-80">${oppDone ? 'Đang sang câu tiếp…' : 'Chờ đối thủ chốt…'}</span>
+                  </div>
+                  <div>💡 ${escHtml(sc.curQ.e)}</div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (sc.screen === 'end' && sc.match) {
+        const m = sc.match;
+        const { me, opp } = scMyAndOpp();
+        const won = m.winner_id && m.winner_id === me.id;
+        const draw = !m.winner_id;
+        const title = won ? '🏆 CHIẾN THẮNG!' : (draw ? '🤝 HÒA NHAU!' : '😔 THẤT BẠI!');
+        const sub = (me.score === opp.score && !draw)
+          ? (won ? 'Thắng nhờ tốc độ trả lời nhanh hơn!' : 'Đối thủ trả lời nhanh hơn!')
+          : `${me.score}/5 vs ${opp.score}/5`;
+        const qIds = Array.isArray(m.q_ids) ? m.q_ids : [];
+        mount.innerHTML = `
+          <div class="bl-wrap space-y-4">
+            <div class="sc-hero text-center space-y-3 py-6">
+              <h2 class="text-2xl sm:text-3xl font-black m-0 text-white">${title}</h2>
+              <div class="text-sm font-bold text-slate-200">${sub}</div>
+              ${sc.isBot
+                ? `<div class="inline-block px-4 py-1.5 rounded-full bg-white/15 text-xs font-bold text-slate-200">🤖 Trận luyện tập · 0 tính Elo</div>`
+                : `<div class="inline-flex items-center gap-2 px-5 py-2 rounded-full ${me.delta >= 0 ? 'bg-emerald-500/25 border border-emerald-400/50 text-emerald-200' : 'bg-rose-500/25 border border-rose-400/50 text-rose-200'} text-base font-black">⭐ Elo ${me.elo} → ${Math.max(100, me.elo + me.delta)} (${me.delta >= 0 ? '+' : ''}${me.delta})</div>`
+              }
+              <div class="grid grid-cols-2 gap-3 max-w-md mx-auto pt-2 text-xs">
+                <div class="p-3 rounded-xl bg-white/10">
+                  <div class="text-2xl">${escHtml(me.avatar)}</div>
+                  <div class="font-black mt-1">${escHtml(me.name)}</div>
+                  <div class="text-slate-300 mt-0.5">${me.score}/5 · ${(me.ms / 1000).toFixed(1)}s</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/10">
+                  <div class="text-2xl">${escHtml(opp.avatar)}</div>
+                  <div class="font-black mt-1">${escHtml(opp.name)}</div>
+                  <div class="text-slate-300 mt-0.5">${opp.score}/5 · ${(opp.ms / 1000).toFixed(1)}s</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+                <button type="button" onclick="scStartMatchmake()" class="hh-game-cta-main">⚔️ Tìm trận mới</button>
+                <button type="button" onclick="scStartBotDuel()" class="bl-btn-3d px-4 py-2.5 text-xs sm:text-sm text-white" style="background:#4f46e5;border-bottom-color:#3730a3;">🤖 Đấu Bot</button>
+                <button type="button" onclick="scLeaveEnd()" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-bold text-white cursor-pointer">Quay lại</button>
+              </div>
+            </div>
+
+            <div class="bl-card space-y-2.5">
+              <div class="text-xs font-black uppercase tracking-wider text-[var(--muted-foreground)]">Xem lại 5 câu hỏi vừa đấu</div>
+              ${qIds.map((qid, i) => {
+                const q = scFindQ(qid);
+                if (!q) return '';
+                const ma = me.answers.find(a => Number(a.r) === i);
+                const oa = opp.answers.find(a => Number(a.r) === i);
+                return `
+                  <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1 text-xs">
+                    <div class="font-extrabold">Câu ${i + 1}: ${escHtml(q.q)}</div>
+                    <div class="text-emerald-700 dark:text-emerald-400 font-bold">✅ Đáp án đúng: ${escHtml(q.o[q.a])}</div>
+                    <div class="flex flex-wrap gap-3 text-[11px] text-[var(--muted-foreground)]">
+                      <span>Bạn: <b class="${ma && ma.ok ? 'text-emerald-600' : 'text-rose-600'}">${ma && ma.ok ? 'Đúng' : 'Sai'}</b> (${ma ? (ma.ms/1000).toFixed(1)+'s' : '—'})</span>
+                      <span>Đối thủ: <b class="${oa && oa.ok ? 'text-emerald-600' : 'text-rose-600'}">${oa && oa.ok ? 'Đúng' : 'Sai'}</b> (${oa ? (oa.ms/1000).toFixed(1)+'s' : '—'})</span>
+                    </div>
+                    <div class="text-[11px] text-[var(--muted-foreground)]">💡 ${escHtml(q.e)}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
     // Boot account store, header badge, auth gate & real-time online loops (SINGLE CLEAN BOOT!)
     hhLoadAccStore();
     hhUpdateAccHeader();
@@ -6279,8 +7329,11 @@
         blOnl._globalLoopStarted = true;
         // Unkillable top-level sync heartbeat: NEVER cleared by blOnlStopTimers()!
         setInterval(() => { if (blOnl.code) blOnlSyncRoom(); }, 950);
+        setInterval(() => { if (typeof scSyncMatch === 'function') scSyncMatch(); }, 850);
         setInterval(() => { if (!blOnl.code) blOnlFetchOpenRooms(); }, 6000);
         setInterval(blOnlPollInvites, 3500);
+        setInterval(() => { if (typeof scPollChallenges === 'function') scPollChallenges(); }, 3500);
+        if (typeof scLoadStatsAndLb === 'function') scLoadStatsAndLb();
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
             if (blOnl.code) { blOnl._syncing = false; blOnlSyncRoom(); }
