@@ -1363,7 +1363,7 @@
         }
         return;
       }
-      if (blLan.activeTab === 'lan') { renderBlLan(); return; }
+      if (blLan.activeTab === 'lan') { renderBlOnl(); return; }
       const mount = blGetMount();
       if (!mount) return;
 
@@ -2230,6 +2230,7 @@
 
     function switchBlPlayTab(tab) {
       blLan.activeTab = tab;
+      if (tab === 'lan') { if (typeof blOnlFetchOpenRooms === 'function') blOnlFetchOpenRooms(); renderBlooket(); return; }
       if (tab === 'lan' && blLanIsHttpServed() && blLan.connState === 'idle') {
         blLanConnect();
         return;
@@ -2975,7 +2976,7 @@
         <div class="bl-play-tabs-3">
           <button type="button" onclick="switchBlPlayTab('solo')" class="bl-play-tab ${active === 'solo' ? 'active' : ''}">👤 Một mình (vs Bot)</button>
           <button type="button" onclick="switchBlPlayTab('local')" class="bl-play-tab ${active === 'local' ? 'active' : ''}">👥 Chung 1 máy (Offline)</button>
-          <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🌐 Qua WiFi (LAN)</button>
+          <button type="button" onclick="switchBlPlayTab('lan')" class="bl-play-tab ${active === 'lan' ? 'active' : ''}">🌐 Đấu Online</button>
         </div>
       `;
     }
@@ -4510,7 +4511,10 @@
                           <div class="text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(u.current_activity || 'Đang ôn thi')}</div>
                         </div>
                       </div>
-                      <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Online</span>
+                      ${u.user_id !== myUid && typeof blOnlQuickInviteFromAnywhere === 'function'
+                        ? `<button type="button" onclick="blOnlQuickInviteFromAnywhere('${escHtml(u.user_id)}','${escHtml(u.display_name)}')" class="bl-invite-btn !py-1 !px-2.5 !text-[11px]">⚔️ Mời đấu</button>`
+                        : `<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Online</span>`
+                      }
                     </div>
                   `).join('')}
                 </div>`
@@ -4541,7 +4545,963 @@
     }
 
     hhRenderAuthGate();
-    hhStartLiveLoops(); return;
+
+    // ==================== SUPABASE ONLINE MULTIPLAYER (CROSS-WIFI / 4G) ====================
+    const blOnl = {
+      screen: 'entry', // entry | lobby | play | chest | end
+      subTab: 'cloud', // cloud | lan
+      code: '',
+      room: null,
+      players: [],
+      events: [],
+      openRooms: [],
+      joinInput: '',
+      err: '',
+      notice: '',
+      pollHandle: null,
+      clockHandle: null,
+      invPollHandle: null,
+      seenInviteIds: new Set(),
+      pendingInvite: null,
+      invitedMap: {},
+      // Local question state inside match
+      qPool: [],
+      curQ: null,
+      curOpts: [],
+      curCorrect: 0,
+      qNum: 0,
+      locked: false,
+      lastPick: -1,
+      lastOk: false,
+      chests: [],
+      pickedChest: -1,
+      chestLog: '',
+      myGold: 0,
+      myScore: 0,
+      myStreak: 0,
+      myMaxStreak: 0,
+      myCorrect: 0,
+      myWrong: 0,
+      lastRoundIdx: -1,
+    };
+
+    function blOnlStopTimers() {
+      if (blOnl.pollHandle) { clearInterval(blOnl.pollHandle); blOnl.pollHandle = null; }
+      if (blOnl.clockHandle) { clearInterval(blOnl.clockHandle); blOnl.clockHandle = null; }
+    }
+
+    function blOnlMyUid() {
+      const s = typeof hhSbGetSession === 'function' ? hhSbGetSession() : null;
+      return s ? s.user.id : '';
+    }
+
+    function blOnlIsHost() {
+      return !!(blOnl.room && blOnl.room.host_id === blOnlMyUid());
+    }
+
+    function blOnlFindQById(id) {
+      const all = (BL_BANK.ttll || []).concat(BL_BANK.dv || []);
+      return all.find(x => x.id === id) || null;
+    }
+
+    function blOnlSetMsg(err, notice) {
+      blOnl.err = err || '';
+      blOnl.notice = notice || '';
+    }
+
+    function blOnlPrepQ(qObj) {
+      if (!qObj) return;
+      const tagged = qObj.o.map((txt, i) => ({ txt, ok: i === qObj.a }));
+      // Deterministic order in Speed mode? Shuffle locally is fine (same question, same options).
+      const sh = blShuffle(tagged);
+      blOnl.curQ = qObj;
+      blOnl.curOpts = sh.map(x => x.txt);
+      blOnl.curCorrect = sh.findIndex(x => x.ok);
+      blOnl.locked = false;
+      blOnl.lastPick = -1;
+      blOnl.lastOk = false;
+      blOnl.chests = [];
+      blOnl.pickedChest = -1;
+      blOnl.chestLog = '';
+    }
+
+    async function blOnlFetchOpenRooms() {
+      if (!blOnlMyUid()) return;
+      try {
+        const sinceIso = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+        const rows = await hhSbFetch(
+          `/rest/v1/online_rooms?phase=neq.end&updated_at=gte.${encodeURIComponent(sinceIso)}&select=*&order=updated_at.desc&limit=15`,
+          { method: 'GET', auth: true }
+        );
+        blOnl.openRooms = Array.isArray(rows) ? rows : [];
+        if (blLan.activeTab === 'lan' && blOnl.subTab === 'cloud' && blOnl.screen === 'entry') renderBlooket();
+      } catch {}
+    }
+
+    async function blOnlCreateRoom(opts = {}) {
+      const uid = blOnlMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return ''; }
+      const acc = hhGetActiveAcc();
+      const mode = opts.mode || (blPref.mode === 'speed' ? 'speed' : 'gold');
+      const scope = opts.scope || blPref.scope || 'both';
+      const lvl = opts.lvl || blPref.lvl || 'all';
+      const durationMin = opts.durationMin || 3;
+      const qCount = opts.qCount || 15;
+      const code = String(1000 + Math.floor(Math.random() * 9000));
+      blOnlSetMsg('', '');
+      try {
+        await hhSbFetch('/rest/v1/online_rooms', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            code, host_id: uid,
+            host_name: (acc.name || 'Chủ phòng').slice(0, 30),
+            host_avatar: (acc.avatar || '🐙').slice(0, 8),
+            mode, scope, lvl, duration_min: durationMin, q_count: qCount, phase: 'lobby',
+          }),
+        });
+        await hhSbFetch('/rest/v1/online_room_players?on_conflict=room_code,user_id', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            room_code: code, user_id: uid,
+            display_name: (acc.name || 'Chủ phòng').slice(0, 30),
+            avatar: (acc.avatar || '🐙').slice(0, 8),
+          }),
+        });
+        await hhSbFetch('/rest/v1/online_room_events', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ room_code: code, msg: `${acc.avatar || '🐙'} ${acc.name || 'Chủ phòng'} đã mở phòng ${code}` }),
+        });
+        blOnl.code = code;
+        blOnl.screen = 'lobby';
+        blOnl.subTab = 'cloud';
+        blLan.activeTab = 'lan';
+        blOnlStartPolling();
+        await blOnlSyncRoom();
+        if (curSub !== 'game') openCourse((curCourse === 'dv' ? 'dv' : 'ttll'), 'game');
+        else renderBlooket();
+        return code;
+      } catch (e) {
+        blOnlSetMsg('Không tạo được phòng: ' + e.message);
+        renderBlooket();
+        return '';
+      }
+    }
+
+    async function blOnlJoinRoom(rawCode) {
+      const uid = blOnlMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return; }
+      const code = String(rawCode || blOnl.joinInput || '').replace(/\D/g, '').trim();
+      if (!code) { blOnlSetMsg('Nhập mã phòng 4 số để vào!'); renderBlooket(); return; }
+      blOnlSetMsg('', '');
+      try {
+        const rooms = await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(code)}&select=*&limit=1`, { method: 'GET', auth: true });
+        if (!rooms || !rooms.length) { blOnlSetMsg(`Không tìm thấy phòng ${code}.`); renderBlooket(); return; }
+        const r = rooms[0];
+        if (r.phase === 'end') { blOnlSetMsg('Phòng này đã kết thúc ván đấu.'); renderBlooket(); return; }
+        const acc = hhGetActiveAcc();
+        await hhSbFetch('/rest/v1/online_room_players?on_conflict=room_code,user_id', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            room_code: code, user_id: uid,
+            display_name: (acc.name || 'Thuyền viên').slice(0, 30),
+            avatar: (acc.avatar || '🦈').slice(0, 8),
+          }),
+        });
+        await hhSbFetch('/rest/v1/online_room_events', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ room_code: code, msg: `${acc.avatar || '🦈'} ${acc.name || 'Thuyền viên'} đã vào phòng!` }),
+        });
+        blOnl.code = code;
+        blOnl.room = r;
+        blOnl.subTab = 'cloud';
+        blLan.activeTab = 'lan';
+        blOnl.pendingInvite = null;
+        blOnlRenderInviteToast();
+        blOnl.myGold = 0; blOnl.myScore = 0; blOnl.myStreak = 0; blOnl.myMaxStreak = 0; blOnl.myCorrect = 0; blOnl.myWrong = 0; blOnl.qNum = 0;
+        blOnl.screen = (r.phase === 'playing') ? 'play' : 'lobby';
+        blOnl.lastRoundIdx = -1;
+        blOnlStartPolling();
+        if (curSub !== 'game') openCourse((curCourse === 'dv' ? 'dv' : 'ttll'), 'game');
+        await blOnlSyncRoom();
+        if (r.phase === 'playing' && r.mode === 'gold') {
+          blOnl.qPool = blShuffle(blGetPool(r.scope, r.lvl));
+          blOnlNextGoldQ();
+        }
+      } catch (e) {
+        blOnlSetMsg('Không vào được phòng: ' + e.message);
+        renderBlooket();
+      }
+    }
+
+    async function blOnlQuickInviteFromAnywhere(targetUid, targetName) {
+      const uid = blOnlMyUid();
+      if (!uid) { hhOpenAccModal('cloud'); return; }
+      if (!targetUid || targetUid === uid) return;
+      let code = blOnl.code;
+      if (!code || !blOnl.room || blOnl.room.phase === 'end' || !blOnlIsHost()) {
+        code = await blOnlCreateRoom({ mode: 'gold', scope: blPref.scope || 'both', durationMin: 3 });
+        if (!code) return;
+      }
+      await blOnlSendInvite(targetUid, targetName);
+    }
+
+    async function blOnlSendInvite(targetUid, targetName) {
+      const uid = blOnlMyUid();
+      if (!uid || !blOnl.room) return;
+      const acc = hhGetActiveAcc();
+      try {
+        await hhSbFetch('/rest/v1/online_invites', {
+          method: 'POST', auth: true,
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            room_code: blOnl.room.code,
+            from_id: uid,
+            from_name: (acc.name || 'Chủ phòng').slice(0, 30),
+            from_avatar: (acc.avatar || '🐙').slice(0, 8),
+            to_id: targetUid,
+            mode: blOnl.room.mode,
+            scope: blOnl.room.scope,
+          }),
+        });
+        blOnl.invitedMap[targetUid] = true;
+        blOnlSetMsg('', `Đã gửi lời mời tới ${targetName || 'bạn'}!`);
+        setTimeout(() => { delete blOnl.invitedMap[targetUid]; blOnl.notice = ''; if (blLan.activeTab === 'lan' && blOnl.screen === 'lobby') renderBlooket(); }, 5000);
+        renderBlooket();
+      } catch (e) {
+        blOnlSetMsg('Lỗi gửi lời mời: ' + e.message);
+        renderBlooket();
+      }
+    }
+
+    async function blOnlInviteAllOnline() {
+      const uid = blOnlMyUid();
+      const inRoom = new Set(blOnl.players.map(p => p.user_id));
+      const targets = (hhOnlineUsers || []).filter(u => u.user_id !== uid && !inRoom.has(u.user_id));
+      if (!targets.length) return;
+      for (const u of targets) {
+        await blOnlSendInvite(u.user_id, u.display_name);
+      }
+    }
+
+    async function blOnlPollInvites() {
+      const uid = blOnlMyUid();
+      if (!uid || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      try {
+        const sinceIso = new Date(Date.now() - 75 * 1000).toISOString();
+        const rows = await hhSbFetch(
+          `/rest/v1/online_invites?to_id=eq.${encodeURIComponent(uid)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=*&order=created_at.desc&limit=3`,
+          { method: 'GET', auth: true }
+        );
+        if (!Array.isArray(rows) || !rows.length) return;
+        const fresh = rows.find(inv => !blOnl.seenInviteIds.has(inv.id) && inv.room_code !== blOnl.code);
+        if (fresh) {
+          blOnl.seenInviteIds.add(fresh.id);
+          blOnl.pendingInvite = fresh;
+          blSound('chest');
+          blOnlRenderInviteToast();
+        }
+      } catch {}
+    }
+
+    async function blOnlDismissInvite() {
+      const inv = blOnl.pendingInvite;
+      blOnl.pendingInvite = null;
+      blOnlRenderInviteToast();
+      if (inv && inv.id) {
+        hhSbFetch(`/rest/v1/online_invites?id=eq.${inv.id}`, { method: 'DELETE', auth: true }).catch(() => {});
+      }
+    }
+
+    async function blOnlAcceptInvite() {
+      const inv = blOnl.pendingInvite;
+      if (!inv) return;
+      blOnl.pendingInvite = null;
+      blOnlRenderInviteToast();
+      hhSbFetch(`/rest/v1/online_invites?id=eq.${inv.id}`, { method: 'DELETE', auth: true }).catch(() => {});
+      await blOnlJoinRoom(inv.room_code);
+    }
+
+    function blOnlRenderInviteToast() {
+      let el = document.getElementById('blOnlInviteToast');
+      const inv = blOnl.pendingInvite;
+      if (!inv) { if (el) el.remove(); return; }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'blOnlInviteToast';
+        el.className = 'bl-invite-toast';
+        document.body.appendChild(el);
+      }
+      const mLbl = inv.mode === 'gold' ? 'Gold Quest' : 'Đua Tốc Độ';
+      const sLbl = inv.scope === 'ttll' ? 'TTLL' : (inv.scope === 'dv' ? 'Địa văn' : 'TTLL + Địa văn');
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="text-3xl leading-none">${escHtml(inv.from_avatar || '🐙')}</span>
+            <div>
+              <div class="text-sm font-black leading-snug">${escHtml(inv.from_name)} mời bạn đấu Online!</div>
+              <div class="text-[11px] text-white/90 mt-0.5">Phòng <b>${escHtml(inv.room_code)}</b> · ${mLbl} · ${sLbl}</div>
+            </div>
+          </div>
+          <button type="button" onclick="blOnlDismissInvite()" class="text-white/80 hover:text-white text-sm font-bold leading-none px-1 cursor-pointer">✕</button>
+        </div>
+        <div class="flex gap-2 mt-3">
+          <button type="button" onclick="blOnlAcceptInvite()" class="bl-btn-3d flex-1 py-2 text-xs text-white" style="background:#10b981;border-bottom-color:#047857;">✅ Vào đấu ngay</button>
+          <button type="button" onclick="blOnlDismissInvite()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer">Để sau</button>
+        </div>
+      `;
+    }
+
+    async function blOnlUpdateCfg(k, v) {
+      if (!blOnlIsHost() || !blOnl.room) return;
+      blOnl.room[k] = v;
+      try {
+        await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
+          method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ [k]: v }),
+        });
+        renderBlooket();
+      } catch {}
+    }
+
+    async function blOnlStartGame() {
+      if (!blOnlIsHost() || !blOnl.room) return;
+      const pool = blShuffle(blGetPool(blOnl.room.scope, blOnl.room.lvl));
+      const count = blOnl.room.mode === 'speed' ? Math.min(blOnl.room.q_count || 15, pool.length) : pool.length;
+      const qIds = pool.slice(0, count).map(q => q.id);
+      const now = Date.now();
+      const endsAt = blOnl.room.mode === 'gold' ? new Date(now + (blOnl.room.duration_min || 3) * 60 * 1000).toISOString() : null;
+      try {
+        // Reset my stats first
+        await hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(blOnl.code)}&user_id=eq.${encodeURIComponent(blOnlMyUid())}`, {
+          method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ gold: 0, score: 0, streak: 0, max_streak: 0, correct_count: 0, wrong_count: 0, answered_round: -1 }),
+        });
+        await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
+          method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            phase: 'playing',
+            q_ids: qIds,
+            round_idx: 0,
+            round_started_at: new Date(now).toISOString(),
+            ends_at: endsAt,
+          }),
+        });
+        await hhSbFetch('/rest/v1/online_room_events', {
+          method: 'POST', auth: true, headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ room_code: blOnl.code, msg: blOnl.room.mode === 'gold' ? `🚀 Bắt đầu Gold Quest (${blOnl.room.duration_min} phút)!` : `⚡ Bắt đầu Đua Tốc Độ (${qIds.length} câu)!` }),
+        });
+        blSound('chest');
+        await blOnlSyncRoom();
+      } catch (e) {
+        blOnlSetMsg('Lỗi bắt đầu: ' + e.message);
+        renderBlooket();
+      }
+    }
+
+    async function blOnlNextSpeedRound() {
+      if (!blOnlIsHost() || !blOnl.room) return;
+      const nextIdx = (blOnl.room.round_idx || 0) + 1;
+      const qIds = Array.isArray(blOnl.room.q_ids) ? blOnl.room.q_ids : [];
+      if (nextIdx >= qIds.length) {
+        await blOnlEndGame();
+        return;
+      }
+      await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
+        method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ round_idx: nextIdx, round_started_at: new Date().toISOString() }),
+      });
+      await blOnlSyncRoom();
+    }
+
+    async function blOnlEndGame() {
+      if (!blOnlIsHost() || !blOnl.room) return;
+      await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
+        method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ phase: 'end' }),
+      });
+      await blOnlSyncRoom();
+    }
+
+    async function blOnlBackLobby() {
+      if (!blOnlIsHost() || !blOnl.room) return;
+      await hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}`, {
+        method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ phase: 'lobby', round_idx: 0, ends_at: null }),
+      });
+      blOnl.lastRoundIdx = -1;
+      blOnl.screen = 'lobby';
+      await blOnlSyncRoom();
+    }
+
+    async function blOnlLeaveRoom() {
+      const code = blOnl.code;
+      const uid = blOnlMyUid();
+      const wasHost = blOnlIsHost();
+      blOnlStopTimers();
+      blOnl.code = ''; blOnl.room = null; blOnl.players = []; blOnl.events = [];
+      blOnl.screen = 'entry'; blOnl.curQ = null; blOnl.lastRoundIdx = -1;
+      blOnlSetMsg('', '');
+      if (code && uid) {
+        if (wasHost) hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(code)}`, { method: 'DELETE', auth: true }).catch(() => {});
+        else hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(code)}&user_id=eq.${encodeURIComponent(uid)}`, { method: 'DELETE', auth: true }).catch(() => {});
+      }
+      await blOnlFetchOpenRooms();
+      renderBlooket();
+    }
+
+    function blOnlStartPolling() {
+      blOnlStopTimers();
+      blOnl.pollHandle = setInterval(() => { if (blOnl.code) blOnlSyncRoom(); }, 1800);
+      blOnl.clockHandle = setInterval(() => {
+        if (!blOnl.room || blOnl.room.phase !== 'playing') return;
+        if (blOnl.room.mode === 'gold' && blOnl.room.ends_at) {
+          const left = Math.max(0, Math.ceil((Date.parse(blOnl.room.ends_at) - Date.now()) / 1000));
+          const el = document.getElementById('blOnlGoldClock');
+          if (el) {
+            el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+          }
+          if (left <= 0 && blOnlIsHost()) blOnlEndGame();
+        } else if (blOnl.room.mode === 'speed' && blOnl.room.round_started_at) {
+          const leftMs = Math.max(0, 18000 - (Date.now() - Date.parse(blOnl.room.round_started_at)));
+          const bar = document.getElementById('blOnlSpeedFill');
+          const txt = document.getElementById('blOnlSpeedTxt');
+          if (bar) {
+            const pct = (leftMs / 18000) * 100;
+            bar.style.width = pct + '%';
+            bar.style.backgroundColor = pct > 45 ? '#10b981' : (pct > 20 ? '#f59e0b' : '#ef4444');
+          }
+          if (txt) txt.textContent = (leftMs / 1000).toFixed(1) + 's';
+        }
+      }, 150);
+    }
+
+    async function blOnlSyncRoom() {
+      if (!blOnl.code) return;
+      try {
+        const [rooms, players, events] = await Promise.all([
+          hhSbFetch(`/rest/v1/online_rooms?code=eq.${encodeURIComponent(blOnl.code)}&select=*&limit=1`, { method: 'GET', auth: true }),
+          hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(blOnl.code)}&select=*`, { method: 'GET', auth: true }),
+          hhSbFetch(`/rest/v1/online_room_events?room_code=eq.${encodeURIComponent(blOnl.code)}&select=id,msg,created_at&order=created_at.desc&limit=8`, { method: 'GET', auth: true }),
+        ]);
+        if (!rooms || !rooms.length) {
+          blOnlStopTimers();
+          blOnl.code = ''; blOnl.room = null; blOnl.screen = 'entry';
+          blOnlSetMsg('Chủ phòng đã đóng phòng.');
+          renderBlooket();
+          return;
+        }
+        const prevPhase = blOnl.room ? blOnl.room.phase : 'lobby';
+        const r = rooms[0];
+        blOnl.room = r;
+        const sortByGold = r.mode === 'gold';
+        blOnl.players = (Array.isArray(players) ? players : []).sort((a, b) => sortByGold ? (b.gold - a.gold || b.correct_count - a.correct_count) : (b.score - a.score || b.correct_count - a.correct_count));
+        blOnl.events = Array.isArray(events) ? events : [];
+        const me = blOnl.players.find(p => p.user_id === blOnlMyUid());
+        if (me) {
+          blOnl.myGold = me.gold;
+          blOnl.myScore = me.score;
+          blOnl.myStreak = me.streak;
+          blOnl.myMaxStreak = me.max_streak;
+          blOnl.myCorrect = me.correct_count;
+          blOnl.myWrong = me.wrong_count;
+        }
+
+        // Phase transitions
+        if (r.phase === 'lobby') {
+          blOnl.screen = 'lobby';
+          blOnl.lastRoundIdx = -1;
+          if (blLan.activeTab === 'lan' && blOnl.subTab === 'cloud') renderBlooket();
+          return;
+        }
+
+        if (r.phase === 'end') {
+          if (prevPhase !== 'end') {
+            blSound('win');
+            blConfetti(45);
+            // Save personal best & sync to class leaderboard!
+            const bk = blBestKey(r.mode, r.scope);
+            const val = r.mode === 'gold' ? blOnl.myGold : blOnl.myScore;
+            if (!blBest[bk] || val > blBest[bk]) { blBest[bk] = val; saveBlBest(); }
+            if (typeof hhSbPushNow === 'function') hhSbPushNow(true);
+          }
+          blOnl.screen = 'end';
+          if (blLan.activeTab === 'lan' && blOnl.subTab === 'cloud') renderBlooket();
+          return;
+        }
+
+        // r.phase === 'playing'
+        if (r.mode === 'gold') {
+          if (prevPhase !== 'playing' || !blOnl.curQ) {
+            blOnl.myGold = 0; blOnl.myScore = 0; blOnl.myStreak = 0; blOnl.myMaxStreak = 0; blOnl.myCorrect = 0; blOnl.myWrong = 0; blOnl.qNum = 0;
+            blOnl.qPool = blShuffle(blGetPool(r.scope, r.lvl));
+            blOnl.screen = 'play';
+            blOnlNextGoldQ();
+            if (blLan.activeTab === 'lan' && blOnl.subTab === 'cloud') renderBlooket();
+          } else {
+            // Soft DOM update leaderboard & feed only (never disrupt player's reading/buttons!)
+            const bEl = document.getElementById('blOnlBoardBox');
+            if (bEl) bEl.innerHTML = blOnlBoardHtml();
+            const fEl = document.getElementById('blOnlFeedBox');
+            if (fEl) fEl.innerHTML = blOnlFeedHtml();
+          }
+        } else {
+          // Speed synced mode
+          if (blOnl.lastRoundIdx !== r.round_idx || prevPhase !== 'playing') {
+            blOnl.lastRoundIdx = r.round_idx;
+            const qIds = Array.isArray(r.q_ids) ? r.q_ids : [];
+            const qObj = blOnlFindQById(qIds[r.round_idx]);
+            blOnl.screen = 'play';
+            blOnlPrepQ(qObj);
+            if (blLan.activeTab === 'lan' && blOnl.subTab === 'cloud') renderBlooket();
+          } else {
+            const bEl = document.getElementById('blOnlBoardBox');
+            if (bEl) bEl.innerHTML = blOnlBoardHtml();
+            const cntEl = document.getElementById('blOnlAnsCnt');
+            const done = blOnl.players.filter(p => p.answered_round === r.round_idx).length;
+            if (cntEl) cntEl.textContent = `Đã trả lời: ${done}/${blOnl.players.length}`;
+          }
+        }
+      } catch {}
+    }
+
+    function blOnlNextGoldQ() {
+      if (!blOnl.room) return;
+      if (!blOnl.qPool.length) blOnl.qPool = blShuffle(blGetPool(blOnl.room.scope, blOnl.room.lvl));
+      const q = blOnl.qPool.shift();
+      blOnl.qNum++;
+      blOnl.screen = 'play';
+      blOnlPrepQ(q);
+      renderBlooket();
+    }
+
+    async function blOnlPushMyStats(patch) {
+      const uid = blOnlMyUid();
+      if (!blOnl.code || !uid) return;
+      await hhSbFetch(`/rest/v1/online_room_players?room_code=eq.${encodeURIComponent(blOnl.code)}&user_id=eq.${encodeURIComponent(uid)}`, {
+        method: 'PATCH', auth: true, headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(patch),
+      }).catch(() => {});
+    }
+
+    async function blOnlAnswer(pickIdx) {
+      if (blOnl.locked || blOnl.screen !== 'play' || !blOnl.room) return;
+      blOnl.locked = true;
+      blOnl.lastPick = pickIdx;
+      const ok = pickIdx === blOnl.curCorrect;
+      blOnl.lastOk = ok;
+
+      if (ok) {
+        blOnl.myCorrect++;
+        blOnl.myStreak++;
+        if (blOnl.myStreak > blOnl.myMaxStreak) blOnl.myMaxStreak = blOnl.myStreak;
+        blSound('right');
+        blConfetti(blOnl.myStreak >= 3 ? 28 : 16);
+      } else {
+        blOnl.myWrong++;
+        blOnl.myStreak = 0;
+        blSound('wrong');
+      }
+
+      if (blOnl.room.mode === 'gold') {
+        await blOnlPushMyStats({
+          correct_count: blOnl.myCorrect, wrong_count: blOnl.myWrong,
+          streak: blOnl.myStreak, max_streak: blOnl.myMaxStreak,
+        });
+      } else {
+        let gain = 0;
+        if (ok) {
+          const elapsed = Math.max(0, Date.now() - Date.parse(blOnl.room.round_started_at || new Date().toISOString()));
+          const ratio = Math.max(0, 1 - elapsed / 18000);
+          gain = Math.round((500 + 500 * ratio) * blStreakMult(blOnl.myStreak));
+          blOnl.myScore += gain;
+        }
+        await blOnlPushMyStats({
+          score: blOnl.myScore, correct_count: blOnl.myCorrect, wrong_count: blOnl.myWrong,
+          streak: blOnl.myStreak, max_streak: blOnl.myMaxStreak, answered_round: blOnl.room.round_idx,
+        });
+      }
+      renderBlooket();
+    }
+
+    function blOnlBuildChests() {
+      const uid = blOnlMyUid();
+      const others = blOnl.players.filter(p => p.user_id !== uid);
+      const richest = others.reduce((best, p) => (!best || p.gold > best.gold ? p : best), null);
+      const pool = [
+        { icon: '💰', label: '+150 Vàng', kind: 'good', apply: async () => { blOnl.myGold += 150; await blOnlPushMyStats({ gold: blOnl.myGold }); return '+150 vàng!'; } },
+        { icon: '💎', label: '+300 Vàng', kind: 'good', apply: async () => { blOnl.myGold += 300; await blOnlPushMyStats({ gold: blOnl.myGold }); return '+300 vàng!'; } },
+        { icon: '📈', label: '+50% Vàng', kind: 'good', apply: async () => { const add = Math.max(120, Math.round(blOnl.myGold * 0.5)); blOnl.myGold += add; await blOnlPushMyStats({ gold: blOnl.myGold }); return `+${add} vàng (+50%)!`; } },
+        { icon: '✨', label: '×2 Vàng!', kind: 'epic', apply: async () => { blOnl.myGold = Math.max(200, blOnl.myGold * 2); await blOnlPushMyStats({ gold: blOnl.myGold }); return '✨ NHÂN ĐÔI VÀNG!'; } },
+        { icon: '👑', label: '×3 SIÊU VÀNG!', kind: 'epic', apply: async () => { blOnl.myGold = Math.max(300, blOnl.myGold * 3); await blOnlPushMyStats({ gold: blOnl.myGold }); return '👑 NỔ HŨ ×3 VÀNG!'; } },
+        { icon: '💣', label: '−20% Vàng', kind: 'bad', apply: async () => { const loss = Math.round(blOnl.myGold * 0.2); blOnl.myGold = Math.max(0, blOnl.myGold - loss); await blOnlPushMyStats({ gold: blOnl.myGold }); return `Dính bom −${loss} vàng!`; } },
+        { icon: '💨', label: 'Rương trống!', kind: 'bad', apply: async () => 'Không có vàng…' },
+      ];
+      if (richest && richest.gold >= 100) {
+        pool.push({
+          icon: '🏴‍☠️', label: `Cướp 25% ${richest.display_name}`, kind: 'good',
+          apply: async () => {
+            const res = await hhSbFetch('/rest/v1/rpc/hh_online_gold_action', {
+              method: 'POST', auth: true,
+              body: JSON.stringify({ p_room: blOnl.code, p_kind: 'steal', p_target: richest.user_id }),
+            });
+            blOnl.myGold = Number(res.new_gold ?? blOnl.myGold);
+            return res.msg || 'Đã cướp vàng!';
+          },
+        });
+      }
+      if (richest && richest.gold > blOnl.myGold + 40) {
+        pool.push({
+          icon: '🔄', label: `TRÁO với ${richest.display_name}!`, kind: 'epic',
+          apply: async () => {
+            const res = await hhSbFetch('/rest/v1/rpc/hh_online_gold_action', {
+              method: 'POST', auth: true,
+              body: JSON.stringify({ p_room: blOnl.code, p_kind: 'swap', p_target: richest.user_id }),
+            });
+            blOnl.myGold = Number(res.new_gold ?? blOnl.myGold);
+            return res.msg || 'Đã tráo vàng!';
+          },
+        });
+      }
+      const picked = blShuffle(pool).slice(0, 3);
+      if (!picked.some(c => c.kind === 'good' || c.kind === 'epic')) picked[Math.floor(Math.random() * 3)] = pool[1];
+      return picked;
+    }
+
+    function blOnlOpenChest() {
+      blOnl.chests = blOnlBuildChests();
+      blOnl.pickedChest = -1;
+      blOnl.chestLog = '';
+      blOnl.screen = 'chest';
+      renderBlooket();
+    }
+
+    async function blOnlPickChest(i) {
+      if (blOnl.pickedChest !== -1) return;
+      blOnl.pickedChest = i;
+      const ch = blOnl.chests[i];
+      try {
+        blOnl.chestLog = await ch.apply();
+      } catch (e) {
+        blOnl.chestLog = 'Không mở được: ' + e.message;
+      }
+      if (ch.kind === 'bad') blSound('bad');
+      else { blSound('chest'); blConfetti(ch.kind === 'epic' ? 38 : 20); }
+      await blOnlSyncRoom();
+      renderBlooket();
+    }
+
+    function blOnlBoardHtml() {
+      const uid = blOnlMyUid();
+      const isGold = blOnl.room && blOnl.room.mode === 'gold';
+      return blOnl.players.slice(0, 8).map((p, idx) => `
+        <div class="bl-bot-chip ${p.user_id === uid ? 'me' : ''}">
+          <span>#${idx + 1}</span>
+          <span>${escHtml(p.avatar)}</span>
+          <span>${escHtml(p.display_name)}</span>
+          <span class="font-black">${isGold ? '🪙' + p.gold.toLocaleString('vi-VN') : p.score.toLocaleString('vi-VN')}</span>
+        </div>
+      `).join('');
+    }
+
+    function blOnlFeedHtml() {
+      return blOnl.events.slice(0, 3).map(ev => `<div class="bl-feed-line truncate">${escHtml(ev.msg)}</div>`).join('');
+    }
+
+    function renderBlOnl() {
+      const mount = blGetMount();
+      if (!mount) return;
+      if (blOnl.subTab === 'lan') { renderBlLan(); return; }
+
+      const uid = blOnlMyUid();
+      const playTabs = blPlayTabsHtml('lan');
+
+      if (blOnl.screen === 'entry') {
+        const onlineOthers = (hhOnlineUsers || []).filter(u => u.user_id !== uid);
+        mount.innerHTML = `
+          <div class="bl-wrap bl-pop-in space-y-4">
+            <div class="bl-hero flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">🌐</span>
+                  <h2 class="text-xl sm:text-2xl font-black tracking-tight m-0">Đấu Online (Xuyên mạng / 4G)</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-white/90 mt-1 mb-0">Khác WiFi vẫn mời bạn đang <b>🟢 Online</b> vào đấu Gold Quest / Đua Tốc Độ thật!</p>
+              </div>
+              <button type="button" onclick="blOnlFetchOpenRooms();hhFetchLiveCommunity();" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold cursor-pointer">↻ Làm mới</button>
+            </div>
+
+            ${playTabs}
+
+            ${blOnl.err ? `<div class="p-3 rounded-xl border border-rose-500/50 bg-rose-500/10 text-rose-600 text-xs font-bold">⚠️ ${escHtml(blOnl.err)}</div>` : ''}
+            ${!uid ? `<div class="p-4 rounded-xl border border-amber-500/50 bg-amber-500/10 text-sm font-bold flex flex-wrap items-center justify-between gap-2"><span>Cần đăng nhập tài khoản Cloud để đấu Online!</span><button type="button" onclick="hhOpenAccModal('cloud')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">Đăng nhập ngay</button></div>` : ''}
+
+            <div class="bl-card space-y-4">
+              <!-- Open rooms -->
+              ${blOnl.openRooms.length ? `
+                <div class="space-y-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">🟢 Phòng đang mở Online (${blOnl.openRooms.length})</div>
+                  <div class="space-y-2">
+                    ${blOnl.openRooms.map(r => `
+                      <div class="bl-room-row">
+                        <div class="flex items-center gap-2.5">
+                          <span class="text-2xl">${escHtml(r.host_avatar)}</span>
+                          <div>
+                            <div class="text-sm font-black">Phòng ${escHtml(r.code)} · ${escHtml(r.host_name)}</div>
+                            <div class="text-xs text-[var(--muted-foreground)]">${r.mode === 'gold' ? `Gold Quest · ${r.duration_min}ph` : `Đua Tốc Độ · ${r.q_count} câu`} · ${r.scope === 'ttll' ? 'TTLL' : (r.scope === 'dv' ? 'Địa văn' : 'Cả 2')}${r.phase === 'playing' ? ' · đang chơi' : ''}</div>
+                          </div>
+                        </div>
+                        <button type="button" onclick="blOnlJoinRoom('${escHtml(r.code)}')" class="bl-btn-3d px-4 py-2 text-xs text-white" style="background:#10b981;border-bottom-color:#047857;">⚡ Vào ngay</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-4 rounded-2xl border-2 border-amber-500/40 bg-amber-500/5 space-y-3 flex flex-col justify-between">
+                  <div class="space-y-1">
+                    <div class="text-base font-black">👑 Tạo phòng Online mới</div>
+                    <div class="text-xs text-[var(--muted-foreground)]">Mở phòng xuyên mạng qua Supabase — mời bạn đang online 1 chạm, 0 cần chung WiFi!</div>
+                  </div>
+                  <button type="button" onclick="blOnlCreateRoom()" class="bl-btn-3d w-full py-3 text-sm text-white" style="background:linear-gradient(180deg,#f59e0b,#d97706);border-bottom-color:#b45309;">TẠO PHÒNG ONLINE</button>
+                </div>
+
+                <div class="p-4 rounded-2xl border border-[var(--border)] bg-[var(--background)] space-y-2.5 flex flex-col justify-between">
+                  <div class="space-y-1.5">
+                    <div class="text-sm font-black">🟢 Bạn đang online (${onlineOthers.length})</div>
+                    ${onlineOthers.length
+                      ? `<div class="space-y-1.5 max-h-36 overflow-y-auto">${onlineOthers.map(u => `
+                          <div class="bl-online-row !py-1.5 !px-2.5">
+                            <span class="text-xs font-bold truncate">${escHtml(u.avatar)} ${escHtml(u.display_name)}</span>
+                            <button type="button" onclick="blOnlQuickInviteFromAnywhere('${escHtml(u.user_id)}','${escHtml(u.display_name)}')" class="bl-invite-btn !py-1 !px-2.5 !text-[11px]">⚔️ Mời đấu</button>
+                          </div>
+                        `).join('')}</div>`
+                      : `<div class="text-xs text-[var(--muted-foreground)]">Chưa thấy bạn khác online — gửi link web cho bạn đăng nhập là hiện ở đây ngay!</div>`
+                    }
+                  </div>
+                  <details class="text-xs pt-1">
+                    <summary class="cursor-pointer font-bold text-[var(--muted-foreground)]">Nhập mã phòng 4 số thủ công…</summary>
+                    <div class="flex gap-2 mt-2">
+                      <input type="tel" maxlength="5" placeholder="vd: 4821" value="${escHtml(blOnl.joinInput)}" oninput="blOnl.joinInput=this.value.replace(/\\D/g,'')" class="flex-1 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-center font-black tracking-widest font-mono" />
+                      <button type="button" onclick="blOnlJoinRoom(blOnl.joinInput)" class="bl-btn-3d px-4 py-1.5 text-xs text-white" style="background:#0284c7;border-bottom-color:#0369a1;">Vào</button>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (blOnl.screen === 'lobby' && blOnl.room) {
+        const r = blOnl.room;
+        const isHost = blOnlIsHost();
+        const inRoomIds = new Set(blOnl.players.map(p => p.user_id));
+        const inviteCandidates = (hhOnlineUsers || []).filter(u => u.user_id !== uid && !inRoomIds.has(u.user_id));
+        mount.innerHTML = `
+          <div class="bl-wrap bl-pop-in space-y-4">
+            <div class="bl-card text-center space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-[var(--muted-foreground)]">${isHost ? '👑 Bạn là Chủ phòng Online' : '⏳ Chờ Chủ phòng bắt đầu…'}</span>
+                <button type="button" onclick="blOnlLeaveRoom()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer">Rời phòng</button>
+              </div>
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Mã phòng Online</div>
+              <div class="bl-room-code">${escHtml(r.code)}</div>
+              ${blOnl.notice ? `<div class="text-xs font-bold text-emerald-600">✅ ${escHtml(blOnl.notice)}</div>` : ''}
+              ${blOnl.err ? `<div class="text-xs font-bold text-rose-600">⚠️ ${escHtml(blOnl.err)}</div>` : ''}
+            </div>
+
+            <div class="bl-card space-y-3">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Người chơi trong phòng (${blOnl.players.length})</div>
+              <div class="flex flex-wrap gap-2">
+                ${blOnl.players.map(p => `<span class="bl-player-pill ${p.user_id === r.host_id ? 'host' : ''} ${p.user_id === uid ? 'me' : ''}"><span class="text-lg">${escHtml(p.avatar)}</span><span>${escHtml(p.display_name)}</span>${p.user_id === r.host_id ? '<span>👑</span>' : ''}</span>`).join('')}
+              </div>
+            </div>
+
+            <div class="bl-card space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">🟢 Mời bạn đang Online (${inviteCandidates.length})</div>
+                ${inviteCandidates.length >= 2 ? `<button type="button" onclick="blOnlInviteAllOnline()" class="bl-invite-btn">📣 Mời tất cả (${inviteCandidates.length})</button>` : ''}
+              </div>
+              ${inviteCandidates.length
+                ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${inviteCandidates.map(u => {
+                    const sent = !!blOnl.invitedMap[u.user_id];
+                    return `<div class="bl-online-row"><div class="flex items-center gap-2 min-w-0"><span class="text-xl">${escHtml(u.avatar)}</span><div class="min-w-0"><div class="text-sm font-bold truncate">${escHtml(u.display_name)}</div><div class="text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(u.current_activity || 'Đang ôn thi')}</div></div></div><button type="button" onclick="blOnlSendInvite('${escHtml(u.user_id)}','${escHtml(u.display_name)}')" class="bl-invite-btn ${sent ? 'sent' : ''}">${sent ? 'Đã mời ✓' : '⚔️ Mời vào'}</button></div>`;
+                  }).join('')}</div>`
+                : `<div class="text-xs text-[var(--muted-foreground)]">Chưa thấy bạn khác đang online. Gửi link web cho bạn đăng nhập là hiện ngay ở đây!</div>`
+              }
+            </div>
+
+            <div class="bl-card space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="space-y-2">
+                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Chế độ</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('mode','gold')" class="bl-pill ${r.mode === 'gold' ? 'active' : ''}">🪙 Gold Quest</button>
+                    <button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('mode','speed')" class="bl-pill ${r.mode === 'speed' ? 'active' : ''}">⚡ Đua Tốc Độ</button>
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Môn học</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('scope','ttll')" class="bl-pill ${r.scope === 'ttll' ? 'active' : ''}">TTLL</button>
+                    <button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('scope','dv')" class="bl-pill ${r.scope === 'dv' ? 'active' : ''}">Địa văn</button>
+                    <button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('scope','both')" class="bl-pill ${r.scope === 'both' ? 'active' : ''}">Cả 2</button>
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">${r.mode === 'gold' ? 'Thời gian' : 'Số câu'}</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${r.mode === 'gold'
+                      ? [2,3,5,7].map(m => `<button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('duration_min',${m})" class="bl-pill ${Number(r.duration_min) === m ? 'active' : ''}">${m} ph</button>`).join('')
+                      : [10,15,20].map(n => `<button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('q_count',${n})" class="bl-pill ${Number(r.q_count) === n ? 'active' : ''}">${n} câu</button>`).join('')
+                    }
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-[var(--muted-foreground)]">Mức:</span>
+                  ${['all','1','2','3','hard'].map(lv => `<button type="button" ${isHost ? '' : 'disabled'} onclick="blOnlUpdateCfg('lvl','${lv}')" class="bl-pill !py-1 !px-2.5 !text-xs ${String(r.lvl) === lv ? 'active' : ''}">${lv === 'all' ? 'Tất cả' : (lv === 'hard' ? '🔥 Nâng cao' : 'M' + lv)}</button>`).join('')}
+                </div>
+                ${isHost
+                  ? `<button type="button" onclick="blOnlStartGame()" class="bl-btn-3d bl-start-btn w-full sm:w-auto">BẮT ĐẦU VÁN ĐẤU (${blOnl.players.length} người) ▶</button>`
+                  : `<span class="text-xs font-bold text-[var(--muted-foreground)]">Chờ chủ phòng bấm Bắt đầu…</span>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (blOnl.screen === 'play' && blOnl.room && blOnl.curQ) {
+        const r = blOnl.room;
+        const q = blOnl.curQ;
+        const isGold = r.mode === 'gold';
+        const isHost = blOnlIsHost();
+        const doneCount = blOnl.players.filter(p => p.answered_round === r.round_idx).length;
+        const qIdsLen = Array.isArray(r.q_ids) ? r.q_ids.length : 0;
+        const leftSec = isGold && r.ends_at ? Math.max(0, Math.ceil((Date.parse(r.ends_at) - Date.now()) / 1000)) : 0;
+        mount.innerHTML = `
+          <div class="bl-wrap space-y-3">
+            <div class="bl-card !p-3 sm:!p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-xs font-black">${isGold ? `Phòng ${escHtml(r.code)} · Câu ${blOnl.qNum}` : `Câu ${r.round_idx + 1}/${qIdsLen}`}</span>
+                  <span class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[11px] font-bold">${q.s === 'ttll' ? 'TTLL' : 'Địa văn'} · M${q.lvl}</span>
+                  ${q.hard ? '<span class="bl-hard-badge">🔥 Nâng cao</span>' : ''}
+                  ${blOnl.myStreak >= 2 ? `<span class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-700 text-xs font-black">🔥 ${blOnl.myStreak}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2">
+                  ${isGold
+                    ? `<span id="blOnlGoldClock" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 font-mono text-sm font-black">${String(Math.floor(leftSec / 60)).padStart(2, '0')}:${String(leftSec % 60).padStart(2, '0')}</span>`
+                    : `<span id="blOnlAnsCnt" class="text-xs font-bold text-[var(--muted-foreground)]">Đã trả lời: ${doneCount}/${blOnl.players.length}</span>`
+                  }
+                  <span class="text-sm font-black">${isGold ? '🪙 ' + blOnl.myGold.toLocaleString('vi-VN') : '⭐ ' + blOnl.myScore.toLocaleString('vi-VN')}</span>
+                  ${isHost ? `<button type="button" onclick="blOnlEndGame()" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-600 text-xs font-bold cursor-pointer">Kết thúc</button>` : ''}
+                </div>
+              </div>
+              <div id="blOnlBoardBox" class="flex items-center gap-1.5 overflow-x-auto pb-1">${blOnlBoardHtml()}</div>
+              ${isGold
+                ? `<div id="blOnlFeedBox" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">${blOnlFeedHtml()}</div>`
+                : `<div class="space-y-1"><div class="flex justify-between text-[11px] font-bold text-[var(--muted-foreground)]"><span>⏱ Thời gian</span><span id="blOnlSpeedTxt">18.0s</span></div><div class="bl-timer-track"><div id="blOnlSpeedFill" class="bl-timer-fill" style="width:100%;background:#10b981;"></div></div></div>`
+              }
+            </div>
+
+            <div class="bl-card bl-pop-in space-y-4">
+              <div class="text-center py-2 sm:py-4 text-base sm:text-xl font-black leading-snug">${escHtml(q.q)}</div>
+              <div class="bl-ans-grid">
+                ${blOnl.curOpts.map((optTxt, i) => {
+                  let cls = `bl-ans c${i}`;
+                  if (blOnl.locked) {
+                    if (i === blOnl.curCorrect) cls += ' right';
+                    else if (i === blOnl.lastPick) cls += ' wrong';
+                    else cls += ' dim';
+                  }
+                  return `<button type="button" ${blOnl.locked ? 'disabled' : ''} onclick="blOnlAnswer(${i})" class="${cls}"><span class="bl-shape">${BL_SHAPES[i]}</span><span class="font-bold flex-1 pr-4">${escHtml(optTxt)}</span><span class="bl-key">${i + 1}</span></button>`;
+                }).join('')}
+              </div>
+              ${blOnl.locked ? `
+                <div class="bl-pop-in rounded-xl p-3.5 border ${blOnl.lastOk ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/50 bg-rose-500/10'} space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-black text-sm ${blOnl.lastOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">${blOnl.lastOk ? '✅ CHÍNH XÁC!' : '❌ CHƯA ĐÚNG!'}</div>
+                    ${isGold
+                      ? `<button type="button" onclick="${blOnl.lastOk ? 'blOnlOpenChest()' : 'blOnlNextGoldQ()'}" class="bl-btn-3d px-4 py-1.5 text-sm text-white" style="background:#7c3aed;border-bottom-color:#5b21b6;">${blOnl.lastOk ? 'Mở rương 🪙 →' : 'Câu tiếp →'}</button>`
+                      : (isHost ? `<button type="button" onclick="blOnlNextSpeedRound()" class="bl-btn-3d px-4 py-1.5 text-sm text-white" style="background:#7c3aed;border-bottom-color:#5b21b6;">Câu tiếp ngay →</button>` : `<span class="text-xs font-bold text-[var(--muted-foreground)]">Chờ chủ phòng chuyển câu…</span>`)
+                    }
+                  </div>
+                  <div class="text-xs sm:text-sm">💡 ${escHtml(q.e)}</div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (blOnl.screen === 'chest' && blOnl.room) {
+        const picked = blOnl.pickedChest !== -1;
+        const leftSec = blOnl.room.ends_at ? Math.max(0, Math.ceil((Date.parse(blOnl.room.ends_at) - Date.now()) / 1000)) : 0;
+        mount.innerHTML = `
+          <div class="bl-wrap bl-pop-in">
+            <div class="bl-card text-center space-y-4">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>🪙 Vàng: <b>${blOnl.myGold.toLocaleString('vi-VN')}</b></span>
+                <span id="blOnlGoldClock" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 font-mono font-black">${String(Math.floor(leftSec / 60)).padStart(2, '0')}:${String(leftSec % 60).padStart(2, '0')}</span>
+              </div>
+              <div class="text-2xl sm:text-3xl font-black">🧰 Chọn 1 trong 3 Rương Kho Báu!</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto">
+                ${blOnl.chests.map((ch, i) => {
+                  if (!picked) return `<button type="button" onclick="blOnlPickChest(${i})" class="bl-chest"><span class="text-5xl">🧰</span><span class="font-black text-base">Rương ${i + 1}</span><span class="text-[11px] font-bold opacity-80">Nhấn để mở!</span></button>`;
+                  const isPick = i === blOnl.pickedChest;
+                  return `<div class="bl-chest ${isPick ? 'opened-pick' : 'opened-miss'}"><span class="text-4xl">${ch.icon}</span><span class="font-black text-sm text-center">${escHtml(ch.label)}</span><span class="text-[10px] font-bold uppercase">${isPick ? 'Đã mở' : 'Bỏ qua'}</span></div>`;
+                }).join('')}
+              </div>
+              ${picked ? `<div class="bl-pop-in space-y-3"><div class="text-base sm:text-lg font-black text-purple-600">${escHtml(blOnl.chestLog)}</div><button type="button" onclick="blOnlNextGoldQ()" class="bl-btn-3d bl-start-btn">Câu tiếp theo →</button></div>` : ''}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (blOnl.screen === 'end' && blOnl.room) {
+        const isGold = blOnl.room.mode === 'gold';
+        const win = blOnl.players[0];
+        mount.innerHTML = `
+          <div class="bl-wrap bl-pop-in space-y-4">
+            <div class="bl-hero text-center space-y-2">
+              <div class="text-5xl">🏆</div>
+              <h2 class="text-2xl font-black m-0">${win ? `Quán quân: ${escHtml(win.avatar)} ${escHtml(win.display_name)}!` : 'Kết thúc ván đấu!'}</h2>
+              ${win ? `<div class="text-lg font-extrabold text-amber-200">${isGold ? `🪙 ${win.gold.toLocaleString('vi-VN')} vàng` : `${win.score.toLocaleString('vi-VN')} điểm`}</div>` : ''}
+            </div>
+            <div class="bl-card space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Bảng xếp hạng phòng ${escHtml(blOnl.code)}</div>
+              ${blOnl.players.map((p, i) => `
+                <div class="flex items-center justify-between px-3.5 py-2 rounded-xl border ${p.user_id === uid ? 'border-purple-500 bg-purple-500/10 font-black' : 'border-[var(--border)] bg-[var(--background)]'}">
+                  <div class="flex items-center gap-2.5"><span class="w-6 text-center font-black">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)}</span><span class="text-xl">${escHtml(p.avatar)}</span><div><div class="text-sm">${escHtml(p.display_name)}${p.user_id === uid ? ' (Bạn)' : ''}</div><div class="text-[11px] text-[var(--muted-foreground)]">Đúng ${p.correct_count} · Sai ${p.wrong_count} · Chuỗi max ${p.max_streak}</div></div></div>
+                  <div class="text-sm font-black">${isGold ? '🪙 ' + p.gold.toLocaleString('vi-VN') : p.score.toLocaleString('vi-VN') + ' điểm'}</div>
+                </div>
+              `).join('')}
+            </div>
+            ${blOnl.events.length ? `<div class="bl-card space-y-1.5"><div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Diễn biến trận đấu</div>${blOnl.events.slice(0, 6).map(e => `<div class="bl-feed-line">${escHtml(e.msg)}</div>`).join('')}</div>` : ''}
+            <div class="flex flex-wrap justify-center gap-2.5">
+              ${blOnlIsHost() ? `<button type="button" onclick="blOnlBackLobby()" class="bl-btn-3d bl-start-btn !text-sm !py-2.5 !px-5">🔁 Về sảnh đấu tiếp</button>` : ''}
+              <button type="button" onclick="blOnlLeaveRoom()" class="bl-btn-3d px-5 py-2.5 text-sm bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]" style="border-bottom:4px solid var(--border);">🚪 Rời phòng</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    hhStartLiveLoops();
+    if (location.protocol === 'https:' || location.protocol === 'http:') { blOnlFetchOpenRooms(); setInterval(blOnlPollInvites, 4000); } return;
         }
         if (password.length < 6) {
           hhGateErr = 'Mật khẩu tối thiểu 6 ký tự!';
