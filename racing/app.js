@@ -24,7 +24,7 @@
     // Online state
     err: '', joinCode: '', openRooms: [],
     myUid: '', onlCode: '', onlRoom: null, onlPlayers: [], onlEvents: [], onlIsHost: false,
-    onlSyncId: null, _syncing: false, _lastEvId: 0, onlFinalPlayed: false,
+    onlSyncId: null, _syncing: false, _lastEvId: 0, onlFinalPlayed: false, roomsPollId: null,
   };
 
   function loadCfg() {
@@ -50,6 +50,14 @@
     if (st.loopId) { clearInterval(st.loopId); st.loopId = null; }
   }
   function stopOnlSync() { if (st.onlSyncId) { clearInterval(st.onlSyncId); st.onlSyncId = null; } }
+  function stopRoomsPoll() { if (st.roomsPollId) { clearInterval(st.roomsPollId); st.roomsPollId = null; } }
+  function startRoomsPoll() {
+    stopRoomsPoll();
+    refreshRooms();
+    st.roomsPollId = setInterval(() => {
+      if (st.phase === 'lobby' && st.mode === 'online' && document.visibilityState !== 'hidden') refreshRooms();
+    }, 3000);
+  }
 
   function render() {
     const el = document.getElementById('trRoot');
@@ -525,7 +533,7 @@
     } catch (e) { st.err = e.message; } finally { st._syncing = false; }
   }
 
-  function startOnlSync() { stopOnlSync(); st.onlSyncId = setInterval(syncOnlineOnce, 850); syncOnlineOnce(); }
+  function startOnlSync() { stopRoomsPoll(); stopOnlSync(); st.onlSyncId = setInterval(syncOnlineOnce, 850); syncOnlineOnce(); }
 
   async function createOnlineRoom() {
     S.ensure();
@@ -576,7 +584,7 @@
     st.onlCode = ''; st.onlRoom = null; st.onlPlayers = []; st.phase = 'lobby';
     if (code) O.leaveRoom(code, isH);
     render();
-    refreshRooms();
+    if (st.mode === 'online') startRoomsPoll();
   }
 
   function copyRoomCode() {
@@ -584,7 +592,10 @@
     alert('Đã copy mã phòng: ' + st.onlCode);
   }
 
-  function setMode(m) { st.mode = m; st.err = ''; render(); if (m === 'online') refreshRooms(); }
+  function setMode(m) {
+    st.mode = m; st.err = ''; render();
+    if (m === 'online') startRoomsPoll(); else stopRoomsPoll();
+  }
   function setJoinCode(v) { st.joinCode = String(v || '').replace(/\D/g, ''); }
   function setCfg(k, v) { st.cfg[k] = v; saveCfg(); if (k !== 'name') render(); }
   function toggleMute() { S.setMuted(!S.isMuted()); render(); }

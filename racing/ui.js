@@ -130,17 +130,9 @@
             ${!hasAuth ? `
               <div class="tr-err" style="margin-bottom:12px">🔑 Bạn cần đăng nhập tài khoản ở <a href="./index.html" style="color:#fde047;text-decoration:underline;font-weight:900">Trang chính</a> 1 lần trước khi tạo/vào phòng Online nhé!</div>
             ` : ''}
-            ${renderConfigGrid(st, false)}
-            <div class="tr-onl-actions">
-              <button type="button" class="tr-start-btn" onclick="TR.createOnlineRoom()">➕ TẠO PHÒNG ĐUA ONLINE</button>
-              <div class="tr-join-row">
-                <input id="trJoinCode" class="tr-input tr-code-inp" type="tel" maxlength="4" placeholder="Mã 4 số" value="${esc(st.joinCode)}" oninput="TR.setJoinCode(this.value)" />
-                <button type="button" class="tr-join-btn" onclick="TR.joinOnlineRoom()">Vào phòng →</button>
-              </div>
-            </div>
-            <div class="tr-open-rooms">
+            <div class="tr-open-rooms" style="margin-top:0;padding-top:0;border-top:none;margin-bottom:14px">
               <div class="tr-or-head">
-                <span class="tr-label" style="margin:0">Phòng đua đang mở (${st.openRooms.length})</span>
+                <span class="tr-label" style="margin:0">🌐 Phòng chung đang mở — bấm vào đua ngay (${st.openRooms.length})</span>
                 <button type="button" class="tr-pill" onclick="TR.refreshRooms()">↻ Làm mới</button>
               </div>
               ${st.openRooms.length ? `
@@ -148,14 +140,20 @@
                   ${st.openRooms.map(r => `
                     <div class="tr-or-item">
                       <div>
-                        <div class="tr-or-code">Phòng ${esc(r.code)} · ${esc(r.host_name)}</div>
-                        <div class="tr-or-meta">${esc(r.scope.toUpperCase())} · ${esc(r.lvl === 'all' ? 'Tất cả' : r.lvl)} · ${r.target_dist} bước · ${r.phase === 'playing' ? '🟢 Đang đua' : '⏳ Chờ'}</div>
+                        <div class="tr-or-code">🏁 Phòng của ${esc(r.host_name)} <span style="opacity:.6;font-size:11px">#${esc(r.code)}</span></div>
+                        <div class="tr-or-meta">${esc(r.scope.toUpperCase())} · ${esc(r.lvl === 'all' ? 'Tất cả' : r.lvl)} · ${r.target_dist} bước · 👥 ${r.player_count || 1} người · ${r.phase === 'playing' ? '🟢 Đang đua' : '⏳ Đang chờ'}</div>
                       </div>
-                      <button type="button" class="tr-join-btn sm" onclick="TR.joinOnlineRoom('${esc(r.code)}')">Vào →</button>
+                      <button type="button" class="tr-join-btn sm" onclick="TR.joinOnlineRoom('${esc(r.code)}')">Vào ngay →</button>
                     </div>
                   `).join('')}
                 </div>
-              ` : `<div class="tr-hint">Chưa có phòng mở — bấm "Tạo phòng" rồi gửi mã 4 số cho bạn bè!</div>`}
+              ` : `<div class="tr-hint" style="padding:10px 12px;border-radius:12px;background:#0f172a;border:1px dashed var(--border)">Chưa có phòng chung nào — bấm <b>Tạo phòng chung</b> bên dưới, mọi người vào tab này là thấy và vào được ngay (không cần nhập mã)!</div>`}
+            </div>
+            <div class="tr-sep"></div>
+            ${renderConfigGrid(st, false)}
+            <div class="tr-onl-actions">
+              <div class="tr-hint">Phòng tạo ra sẽ <b>công khai</b> — ai cũng thấy và bấm vào đua cùng được ngay!</div>
+              <button type="button" class="tr-start-btn" onclick="TR.createOnlineRoom()">➕ TẠO PHÒNG CHUNG</button>
             </div>
           `}
         </div>
@@ -171,13 +169,12 @@
       <div class="tr-shell tr-lobby-wrap">
         <div class="tr-hero">
           <div>
-            <div class="tr-hero-eyebrow">🌐 PHÒNG ĐUA ONLINE · MÃ PHÒNG</div>
-            <h1 class="tr-room-code-big">${esc(r.code)}</h1>
-            <p>${esc(scopeMap[r.scope] || r.scope)} · ${r.target_dist} bước · Mức ${esc(r.lvl)} · ${st.onlPlayers.length} tay đua đã sẵn sàng</p>
+            <div class="tr-hero-eyebrow">🌐 PHÒNG CHUNG CÔNG KHAI · #${esc(r.code)}</div>
+            <h1>Phòng của ${esc(r.host_name)}</h1>
+            <p>${esc(scopeMap[r.scope] || r.scope)} · ${r.target_dist} bước · Mức ${esc(r.lvl)} · <b>${st.onlPlayers.length} tay đua</b> — ai mở mục Đua Online đều bấm vào được ngay!</p>
           </div>
           <div class="tr-hero-actions">
             ${soundBtns(false)}
-            <button type="button" class="tr-back-link" onclick="TR.copyRoomCode()">📋 Copy mã</button>
             <button type="button" class="tr-back-link" onclick="TR.leaveOnlineRoom()">Rời phòng</button>
           </div>
         </div>
@@ -200,7 +197,7 @@
 
           <div class="tr-sep"></div>
           <div class="tr-feed-box">
-            ${(st.onlEvents || []).slice(0, 3).map(e => `<div class="tr-feed-line">${esc(e.msg)}</div>`).join('') || '<div class="tr-hint">Đợi bạn bè nhập mã <b>' + esc(r.code) + '</b> để vào đua…</div>'}
+            ${(st.onlEvents || []).slice(0, 3).map(e => `<div class="tr-feed-line">${esc(e.msg)}</div>`).join('') || '<div class="tr-hint">Phòng đang mở công khai — đợi mọi người bấm <b>Vào ngay</b> trên danh sách phòng chung…</div>'}
           </div>
 
           <div class="tr-lobby-foot">

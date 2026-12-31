@@ -77,7 +77,17 @@
   async function listOpenRooms() {
     const since = new Date(Date.now() - 45 * 60 * 1000).toISOString();
     const rows = await sbFetch(`/rest/v1/racing_rooms?phase=neq.finished&updated_at=gte.${encodeURIComponent(since)}&select=code,host_name,scope,lvl,target_dist,bot_fill,phase,updated_at&order=updated_at.desc&limit=15`);
-    return Array.isArray(rows) ? rows : [];
+    const list = Array.isArray(rows) ? rows : [];
+    if (list.length) {
+      try {
+        const codes = list.map(r => encodeURIComponent(r.code)).join(',');
+        const pls = await sbFetch(`/rest/v1/racing_room_players?room_code=in.(${codes})&select=room_code`);
+        const cntMap = {};
+        if (Array.isArray(pls)) pls.forEach(p => { cntMap[p.room_code] = (cntMap[p.room_code] || 0) + 1; });
+        list.forEach(r => { r.player_count = cntMap[r.code] || 0; });
+      } catch {}
+    }
+    return list;
   }
 
   async function createRoom(cfg, myName, qData) {
@@ -102,7 +112,7 @@
       body: JSON.stringify(room),
     });
     await joinPlayerRow(code, myName, cfg.charId);
-    await pushEvent(code, 'info', `🟢 ${myName} đã tạo phòng đua ${code}!`, s.user.id, null);
+    await pushEvent(code, 'info', `🟢 ${myName} đã mở phòng đua chung!`, s.user.id, null);
     return room;
   }
 
