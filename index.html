@@ -1010,6 +1010,94 @@
       align-items: center;
       gap: 10px;
     }
+
+    /* ==================== PERSONAL ACCOUNTS (MULTI-PROFILE) ==================== */
+    .hh-acc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 160px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .hh-acc-btn:hover { background: var(--accent); border-color: #7c3aed; }
+    .hh-acc-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0, 0, 0, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .hh-acc-modal {
+      width: min(560px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.34);
+    }
+    .hh-acc-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+    .hh-acc-tab {
+      border: none;
+      border-radius: 9px;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: transparent;
+      color: var(--muted-foreground);
+      cursor: pointer;
+    }
+    .hh-acc-tab.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .hh-acc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--background);
+    }
+    .hh-acc-row.cur { border-color: #7c3aed; background: rgba(124,58,237,0.08); }
+    .hh-acc-stat {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      text-align: center;
+    }
+    .hh-acc-av {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--background);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 19px; cursor: pointer;
+    }
+    .hh-acc-av.active { border-color: #7c3aed; background: rgba(124,58,237,0.16); transform: scale(1.08); }
   </style>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1031,6 +1119,7 @@
         </div>
         <div class="no-print flex items-center gap-2">
           <a href="./game.html" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1 no-underline text-[var(--foreground)]" title="Mở riêng Mini Game Hải Vương Đấu Trí">🎮 <span class="hidden sm:inline">Mini Game</span></a>
+          <button id="hhAccHeaderBtn" type="button" onclick="hhOpenAccModal('profile')" class="hh-acc-btn no-print" title="Tài khoản cá nhân">🐙 Tài khoản ▾</button>
           <button type="button" onclick="location.reload()" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-semibold flex items-center gap-1" title="Tải lại trang">↻ <span class="hidden sm:inline">Làm mới</span></button>
           <div class="flex items-center rounded border border-[var(--border)] bg-[var(--background)] overflow-hidden" title="Chỉnh cỡ chữ">
             <button type="button" onclick="changeFontSize(-1)" class="px-2 py-1.5 text-xs hover:bg-[var(--accent)] font-semibold">A−</button>
@@ -7014,6 +7103,571 @@ Changing to channel six eight. Over.` },
         }
       }
     });
+
+
+    // ==================== PERSONAL ACCOUNTS (MULTI-PROFILE LOCAL + SYNC CODE) ====================
+    const HH_ACC_STORE = 'hh_accounts_v1';
+    const HH_ACC_AVATARS = ['🐙','🦈','🐳','🦀','🐢','🐬','⚓','🧭','🚢','🦅'];
+    const HH_ACC_KEYS = [
+      'hh_mastered',
+      'az_hist_lbt', 'az_wrong_lbt',
+      'az_hist_mtt', 'az_wrong_mtt',
+      'az_hist_qlatld', 'az_wrong_qlatld',
+      'az_hist_ktct', 'az_wrong_ktct',
+      'hh_blooket_best_v1', 'hh_blooket_pref_v1',
+      'hh_off_roster_v1',
+      'hh_read_theme', 'hvdt_theme_v1', 'hh_read_px',
+    ];
+
+    let hhAccTab = 'profile'; // profile | switch | sync
+    let hhAccUnlockId = null;
+    let hhAccMsg = '';
+    let hhAccErr = '';
+
+    function hhHashPin(pin) {
+      // Lightweight deterministic salted hash (client-side local lock)
+      const s = 'hh_vmu_salt_2627::' + String(pin || '');
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function hhSnapLiveKeys() {
+      const data = {};
+      HH_ACC_KEYS.forEach(k => {
+        try {
+          const v = localStorage.getItem(k);
+          if (v !== null) data[k] = v;
+        } catch {}
+      });
+      return data;
+    }
+
+    function hhApplyDataKeys(data) {
+      HH_ACC_KEYS.forEach(k => {
+        try {
+          if (data && Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined) {
+            localStorage.setItem(k, String(data[k]));
+          } else {
+            localStorage.removeItem(k);
+          }
+        } catch {}
+      });
+    }
+
+    function hhLoadAccStore() {
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem(HH_ACC_STORE) || 'null'); } catch {}
+      if (!st || !Array.isArray(st.accounts) || !st.accounts.length) {
+        let defName = 'Tài khoản chính', defAv = '🐙';
+        try {
+          const p = JSON.parse(localStorage.getItem('hh_blooket_pref_v1') || '{}');
+          if (p && p.name) defName = String(p.name).slice(0, 20);
+          if (p && p.avatar) defAv = String(p.avatar).slice(0, 4);
+        } catch {}
+        st = {
+          activeId: 'acc_default',
+          accounts: [{
+            id: 'acc_default',
+            name: defName,
+            avatar: defAv,
+            studentId: '',
+            pinHash: '',
+            createdAt: Date.now(),
+            data: hhSnapLiveKeys(),
+          }],
+        };
+        try { localStorage.setItem(HH_ACC_STORE, JSON.stringify(st)); } catch {}
+      }
+      if (!st.accounts.some(a => a.id === st.activeId)) st.activeId = st.accounts[0].id;
+      return st;
+    }
+
+    function hhSaveAccStore(st) {
+      try { localStorage.setItem(HH_ACC_STORE, JSON.stringify(st)); } catch {}
+    }
+
+    function hhGetActiveAcc() {
+      const st = hhLoadAccStore();
+      return st.accounts.find(a => a.id === st.activeId) || st.accounts[0];
+    }
+
+    function hhSyncActiveSnapshot() {
+      const st = hhLoadAccStore();
+      const cur = st.accounts.find(a => a.id === st.activeId);
+      if (cur) {
+        cur.data = hhSnapLiveKeys();
+        hhSaveAccStore(st);
+      }
+      return st;
+    }
+
+    function hhUpdateAccHeader() {
+      const btn = document.getElementById('hhAccHeaderBtn');
+      if (!btn) return;
+      const a = hhGetActiveAcc();
+      btn.innerHTML = `<span class="text-base leading-none">${escHtml(a.avatar || '🐙')}</span><span class="truncate max-w-[92px]">${escHtml(a.name || 'Tài khoản')}</span>${a.pinHash ? '<span class="text-[10px]">🔒</span>' : ''}<span class="text-[10px] opacity-60">▾</span>`;
+    }
+
+    function hhOpenAccModal(tab) {
+      hhSyncActiveSnapshot();
+      hhAccTab = tab || hhAccTab || 'profile';
+      hhAccMsg = '';
+      hhAccErr = '';
+      hhAccUnlockId = null;
+      hhRenderAccModal();
+    }
+
+    function hhCloseAccModal() {
+      const el = document.getElementById('hhAccBackdrop');
+      if (el) el.remove();
+    }
+
+    function hhAccStatsFromData(data) {
+      const parse = (k, def) => {
+        try { return (data && data[k]) ? JSON.parse(data[k]) : def; } catch { return def; }
+      };
+      const fc = parse('hh_mastered', {});
+      const fcCount = Object.keys(fc || {}).length;
+      const quizKeys = ['az_hist_lbt', 'az_hist_mtt', 'az_hist_qlatld', 'az_hist_ktct'];
+      let quizRuns = 0, bestScore = 0;
+      quizKeys.forEach(k => {
+        const arr = parse(k, []);
+        if (Array.isArray(arr)) {
+          quizRuns += arr.length;
+          arr.forEach(r => {
+            const sc = Number(r && (r.score ?? r.pct ?? 0));
+            if (sc > bestScore) bestScore = sc;
+          });
+        }
+      });
+      const bestMap = parse('hh_blooket_best_v1', {});
+      let bestGold = 0, bestArcade = 0;
+      Object.entries(bestMap || {}).forEach(([k, v]) => {
+        const num = Number(v) || 0;
+        if (k.startsWith('gold_')) { if (num > bestGold) bestGold = num; }
+        else { if (num > bestArcade) bestArcade = num; }
+      });
+      return { fcCount, quizRuns, bestScore, bestGold, bestArcade };
+    }
+
+    function hhSaveProfile() {
+      const st = hhSyncActiveSnapshot();
+      const cur = st.accounts.find(a => a.id === st.activeId);
+      if (!cur) return;
+      const nm = (document.getElementById('hhAccNameInp')?.value || '').trim().slice(0, 20);
+      const sid = (document.getElementById('hhAccSidInp')?.value || '').trim().slice(0, 16);
+      cur.name = nm || 'Tài khoản';
+      cur.studentId = sid;
+      // Sync with Blooket pref so Mini Game displays this account's name & avatar
+      try {
+        const p = JSON.parse(localStorage.getItem('hh_blooket_pref_v1') || '{}') || {};
+        p.name = cur.name;
+        p.avatar = cur.avatar;
+        localStorage.setItem('hh_blooket_pref_v1', JSON.stringify(p));
+        if (typeof blPref === 'object' && blPref) { blPref.name = cur.name; blPref.avatar = cur.avatar; }
+      } catch {}
+      cur.data = hhSnapLiveKeys();
+      hhSaveAccStore(st);
+      hhUpdateAccHeader();
+      hhAccMsg = 'Đã lưu hồ sơ cá nhân!';
+      hhAccErr = '';
+      hhRenderAccModal();
+    }
+
+    function hhPickAccAvatar(av) {
+      const st = hhSyncActiveSnapshot();
+      const cur = st.accounts.find(a => a.id === st.activeId);
+      if (!cur) return;
+      cur.avatar = av;
+      try {
+        const p = JSON.parse(localStorage.getItem('hh_blooket_pref_v1') || '{}') || {};
+        p.avatar = av;
+        localStorage.setItem('hh_blooket_pref_v1', JSON.stringify(p));
+        if (typeof blPref === 'object' && blPref) blPref.avatar = av;
+      } catch {}
+      cur.data = hhSnapLiveKeys();
+      hhSaveAccStore(st);
+      hhUpdateAccHeader();
+      hhRenderAccModal();
+    }
+
+    function hhSetAccPin() {
+      const inp = document.getElementById('hhAccPinInp');
+      const pin = (inp ? inp.value : '').replace(/\D/g, '').trim();
+      if (pin.length !== 4) { hhAccErr = 'Mã PIN cần đúng 4 chữ số!'; hhAccMsg = ''; hhRenderAccModal(); return; }
+      const st = hhSyncActiveSnapshot();
+      const cur = st.accounts.find(a => a.id === st.activeId);
+      cur.pinHash = hhHashPin(pin);
+      hhSaveAccStore(st);
+      hhUpdateAccHeader();
+      hhAccMsg = 'Đã bật khóa PIN 4 số cho tài khoản này!';
+      hhAccErr = '';
+      hhRenderAccModal();
+    }
+
+    function hhRemoveAccPin() {
+      const st = hhSyncActiveSnapshot();
+      const cur = st.accounts.find(a => a.id === st.activeId);
+      cur.pinHash = '';
+      hhSaveAccStore(st);
+      hhUpdateAccHeader();
+      hhAccMsg = 'Đã gỡ khóa PIN.';
+      hhAccErr = '';
+      hhRenderAccModal();
+    }
+
+    function hhCreateAccount() {
+      const nm = (document.getElementById('hhNewAccName')?.value || '').trim().slice(0, 20);
+      const sid = (document.getElementById('hhNewAccSid')?.value || '').trim().slice(0, 16);
+      const pin = (document.getElementById('hhNewAccPin')?.value || '').replace(/\D/g, '').trim();
+      if (!nm) { hhAccErr = 'Nhập tên tài khoản mới!'; hhAccMsg = ''; hhRenderAccModal(); return; }
+      if (pin && pin.length !== 4) { hhAccErr = 'PIN nếu đặt phải đủ 4 số (hoặc để trống).'; hhAccMsg = ''; hhRenderAccModal(); return; }
+      const st = hhSyncActiveSnapshot();
+      const newId = 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      const av = HH_ACC_AVATARS[st.accounts.length % HH_ACC_AVATARS.length];
+      const freshPref = JSON.stringify({ name: nm, avatar: av, mode: 'gold', scope: 'both', lvl: 'all', count: 20, muted: false });
+      const newAcc = {
+        id: newId,
+        name: nm,
+        avatar: av,
+        studentId: sid,
+        pinHash: pin ? hhHashPin(pin) : '',
+        createdAt: Date.now(),
+        data: { hh_blooket_pref_v1: freshPref },
+      };
+      st.accounts.push(newAcc);
+      st.activeId = newId;
+      hhSaveAccStore(st);
+      hhApplyDataKeys(newAcc.data);
+      location.reload();
+    }
+
+    function hhRequestSwitch(targetId) {
+      const st = hhSyncActiveSnapshot();
+      if (targetId === st.activeId) return;
+      const target = st.accounts.find(a => a.id === targetId);
+      if (!target) return;
+      if (target.pinHash) {
+        hhAccUnlockId = targetId;
+        hhAccErr = '';
+        hhRenderAccModal();
+        return;
+      }
+      hhDoSwitch(targetId);
+    }
+
+    function hhVerifyUnlock() {
+      const pin = (document.getElementById('hhUnlockPinInp')?.value || '').replace(/\D/g, '');
+      const st = hhSyncActiveSnapshot();
+      const target = st.accounts.find(a => a.id === hhAccUnlockId);
+      if (!target) return;
+      if (hhHashPin(pin) !== target.pinHash) {
+        hhAccErr = 'Sai mã PIN! Thử lại nhé.';
+        hhRenderAccModal();
+        return;
+      }
+      hhDoSwitch(target.id);
+    }
+
+    function hhDoSwitch(targetId) {
+      const st = hhSyncActiveSnapshot();
+      const target = st.accounts.find(a => a.id === targetId);
+      if (!target) return;
+      st.activeId = target.id;
+      hhSaveAccStore(st);
+      hhApplyDataKeys(target.data || {});
+      location.reload();
+    }
+
+    function hhDeleteAccount(targetId) {
+      const st = hhSyncActiveSnapshot();
+      if (st.accounts.length <= 1) {
+        hhAccErr = 'Phải giữ lại ít nhất 1 tài khoản!';
+        hhRenderAccModal();
+        return;
+      }
+      const target = st.accounts.find(a => a.id === targetId);
+      if (!target) return;
+      if (typeof confirm === 'function' && !confirm(`Xóa tài khoản "${target.name}" và toàn bộ tiến độ của tài khoản này?`)) return;
+      st.accounts = st.accounts.filter(a => a.id !== targetId);
+      const switching = st.activeId === targetId;
+      if (switching) st.activeId = st.accounts[0].id;
+      hhSaveAccStore(st);
+      if (switching) {
+        hhApplyDataKeys(st.accounts[0].data || {});
+        location.reload();
+        return;
+      }
+      hhAccMsg = 'Đã xóa tài khoản.';
+      hhRenderAccModal();
+    }
+
+    function hhBuildExportObj() {
+      const st = hhSyncActiveSnapshot();
+      const cur = st.accounts.find(a => a.id === st.activeId) || st.accounts[0];
+      return {
+        v: 1,
+        app: 'ontap-hang-hai',
+        exportedAt: new Date().toISOString(),
+        account: {
+          name: cur.name,
+          avatar: cur.avatar,
+          studentId: cur.studentId || '',
+          pinHash: cur.pinHash || '',
+          data: cur.data || {},
+        },
+      };
+    }
+
+    function hhEncodeB64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function hhDecodeB64(b64) {
+      const bin = atob(b64.trim());
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function hhCopySyncCode() {
+      const code = 'HHACC1:' + hhEncodeB64(JSON.stringify(hhBuildExportObj()));
+      const ta = document.getElementById('hhSyncCodeOut');
+      if (ta) { ta.value = code; ta.select?.(); }
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code); } catch {}
+      hhAccMsg = 'Đã copy mã đồng bộ! Dán sang máy khác để khôi phục tài khoản.';
+      hhAccErr = '';
+      hhRenderAccModal();
+      const ta2 = document.getElementById('hhSyncCodeOut');
+      if (ta2) ta2.value = code;
+    }
+
+    function hhDownloadBackup() {
+      const obj = hhBuildExportObj();
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeName = (obj.account.name || 'tai-khoan').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      a.download = `ho-so-${safeName}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      hhAccMsg = 'Đã tải file sao lưu .json!';
+      hhAccErr = '';
+      hhRenderAccModal();
+    }
+
+    function hhImportFromString(rawStr) {
+      let text = String(rawStr || '').trim();
+      if (!text) { hhAccErr = 'Chưa nhập mã đồng bộ hoặc chọn file!'; hhRenderAccModal(); return; }
+      try {
+        if (text.startsWith('HHACC1:')) text = hhDecodeB64(text.slice(7));
+        const obj = JSON.parse(text);
+        if (!obj || !obj.account || !obj.account.name) throw new Error('bad format');
+        const st = hhSyncActiveSnapshot();
+        const newId = 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        const imported = {
+          id: newId,
+          name: String(obj.account.name).slice(0, 20),
+          avatar: String(obj.account.avatar || '🐙').slice(0, 4),
+          studentId: String(obj.account.studentId || '').slice(0, 16),
+          pinHash: String(obj.account.pinHash || ''),
+          createdAt: Date.now(),
+          data: (obj.account.data && typeof obj.account.data === 'object') ? obj.account.data : {},
+        };
+        st.accounts.push(imported);
+        st.activeId = newId;
+        hhSaveAccStore(st);
+        hhApplyDataKeys(imported.data);
+        location.reload();
+      } catch {
+        hhAccErr = 'Mã đồng bộ / file .json không hợp lệ!';
+        hhAccMsg = '';
+        hhRenderAccModal();
+      }
+    }
+
+    function hhImportFile(input) {
+      const f = input && input.files && input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => hhImportFromString(r.result);
+      r.readAsText(f);
+    }
+
+    function hhRenderAccModal() {
+      let bd = document.getElementById('hhAccBackdrop');
+      if (!bd) {
+        bd = document.createElement('div');
+        bd.id = 'hhAccBackdrop';
+        bd.className = 'hh-acc-backdrop';
+        bd.onclick = e => { if (e.target === bd) hhCloseAccModal(); };
+        document.body.appendChild(bd);
+      }
+      const st = hhLoadAccStore();
+      const cur = st.accounts.find(a => a.id === st.activeId) || st.accounts[0];
+      const stats = hhAccStatsFromData(cur.data || hhSnapLiveKeys());
+
+      let bodyHtml = '';
+      if (hhAccTab === 'profile') {
+        bodyHtml = `
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="hh-acc-stat"><div class="text-lg font-black text-purple-600">${stats.fcCount}</div><div class="text-[11px] text-[var(--muted-foreground)]">Thẻ đã thuộc</div></div>
+              <div class="hh-acc-stat"><div class="text-lg font-black text-sky-600">${stats.quizRuns}</div><div class="text-[11px] text-[var(--muted-foreground)]">Lượt thi thử</div></div>
+              <div class="hh-acc-stat"><div class="text-lg font-black text-amber-600">${stats.bestGold.toLocaleString('vi-VN')}</div><div class="text-[11px] text-[var(--muted-foreground)]">Max Vàng</div></div>
+              <div class="hh-acc-stat"><div class="text-lg font-black text-emerald-600">${stats.bestArcade.toLocaleString('vi-VN')}</div><div class="text-[11px] text-[var(--muted-foreground)]">Max Điểm Game</div></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[var(--muted-foreground)]">Chọn Blook đại diện</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${HH_ACC_AVATARS.map(av => `<button type="button" onclick="hhPickAccAvatar('${av}')" class="hh-acc-av ${cur.avatar === av ? 'active' : ''}">${av}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-[var(--muted-foreground)]">Tên hiển thị</label>
+                <input id="hhAccNameInp" type="text" maxlength="20" value="${escHtml(cur.name)}" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-bold" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-[var(--muted-foreground)]">Mã SV / Lớp (tùy chọn)</label>
+                <input id="hhAccSidInp" type="text" maxlength="16" placeholder="vd: 115109" value="${escHtml(cur.studentId || '')}" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="hhSaveProfile()" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">💾 Lưu thay đổi</button>
+            </div>
+
+            <div class="pt-3 border-t border-[var(--border)] space-y-2">
+              <div class="text-xs font-bold text-[var(--muted-foreground)]">🔒 Khóa PIN 4 số (tùy chọn khi dùng chung máy)</div>
+              ${cur.pinHash
+                ? `<div class="flex items-center justify-between gap-2 text-xs"><span class="text-emerald-600 font-bold">Đang bật khóa PIN bảo vệ tài khoản</span><button type="button" onclick="hhRemoveAccPin()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 font-bold cursor-pointer">Gỡ PIN</button></div>`
+                : `<div class="flex gap-2"><input id="hhAccPinInp" type="password" inputmode="numeric" maxlength="4" placeholder="Nhập 4 số" class="flex-1 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-mono tracking-widest" /><button type="button" onclick="hhSetAccPin()" class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-bold cursor-pointer">Bật PIN</button></div>`
+              }
+            </div>
+          </div>
+        `;
+      } else if (hhAccTab === 'switch') {
+        bodyHtml = `
+          <div class="space-y-4">
+            <div class="space-y-2">
+              ${st.accounts.map(a => {
+                const isCur = a.id === st.activeId;
+                const sa = hhAccStatsFromData(a.data || {});
+                return `
+                  <div class="hh-acc-row ${isCur ? 'cur' : ''}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-2xl">${escHtml(a.avatar || '🐙')}</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-black truncate">${escHtml(a.name)}${a.pinHash ? ' 🔒' : ''}${a.studentId ? ` <span class="text-xs font-normal text-[var(--muted-foreground)]">(${escHtml(a.studentId)})</span>` : ''}</div>
+                        <div class="text-[11px] text-[var(--muted-foreground)]">FC: ${sa.fcCount} · Thi thử: ${sa.quizRuns} · Vàng max: ${sa.bestGold.toLocaleString('vi-VN')}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${isCur
+                        ? `<span class="px-2.5 py-1 rounded-full bg-purple-600 text-white text-[11px] font-bold">Đang dùng</span>`
+                        : `<button type="button" onclick="hhRequestSwitch('${escHtml(a.id)}')" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">Chuyển</button>`
+                      }
+                      ${st.accounts.length > 1 ? `<button type="button" onclick="hhDeleteAccount('${escHtml(a.id)}')" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs hover:bg-rose-500/10 text-rose-600 cursor-pointer" title="Xóa tài khoản">🗑</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            ${hhAccUnlockId ? `
+              <div class="p-3 rounded-xl border border-amber-500/50 bg-amber-500/10 space-y-2">
+                <div class="text-xs font-bold">🔒 Nhập PIN 4 số để mở tài khoản</div>
+                <div class="flex gap-2">
+                  <input id="hhUnlockPinInp" type="password" inputmode="numeric" maxlength="4" placeholder="****" class="flex-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-mono tracking-widest text-center" />
+                  <button type="button" onclick="hhVerifyUnlock()" class="px-4 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold cursor-pointer">Mở khóa</button>
+                  <button type="button" onclick="hhAccUnlockId=null;hhRenderAccModal();" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs cursor-pointer">Hủy</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">➕ Tạo tài khoản cá nhân mới (dữ liệu riêng 100%)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="hhNewAccName" type="text" maxlength="20" placeholder="Tên (vd: Hùng)" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-semibold" />
+                <input id="hhNewAccSid" type="text" maxlength="16" placeholder="Mã SV (tùy chọn)" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+                <input id="hhNewAccPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4 số (tùy chọn)" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-mono" />
+              </div>
+              <button type="button" onclick="hhCreateAccount()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black hover:opacity-90 cursor-pointer">➕ Tạo &amp; đăng nhập ngay</button>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="space-y-4">
+            <div class="text-xs text-[var(--muted-foreground)] leading-relaxed p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              Dữ liệu tài khoản lưu riêng trên trình duyệt của bạn (an toàn &amp; dùng offline). Muốn chuyển toàn bộ tiến độ Flashcards + Thi thử + Kỷ lục Game từ <b>điện thoại sang laptop</b>, dùng mã đồng bộ hoặc file <code class="font-mono">.json</code> dưới đây.
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Xuất / Sao lưu tài khoản "${escHtml(cur.name)}"</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="hhCopySyncCode()" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">📋 Tạo &amp; Copy mã đồng bộ</button>
+                <button type="button" onclick="hhDownloadBackup()" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-bold cursor-pointer">💾 Tải file .json</button>
+              </div>
+              <textarea id="hhSyncCodeOut" readonly rows="2" placeholder="Mã đồng bộ sẽ hiện ở đây…" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[11px] font-mono"></textarea>
+            </div>
+            <div class="pt-3 border-t border-[var(--border)] space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Khôi phục / Nhập tài khoản từ máy khác</div>
+              <textarea id="hhSyncCodeIn" rows="2" placeholder="Dán mã HHACC1:... vào đây" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[11px] font-mono"></textarea>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="hhImportFromString(document.getElementById('hhSyncCodeIn').value)" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">📥 Nhập từ mã</button>
+                <label class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-xs font-bold cursor-pointer">
+                  📂 Chọn file .json
+                  <input type="file" accept=".json,application/json" onchange="hhImportFile(this)" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      bd.innerHTML = `
+        <div class="hh-acc-modal space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${escHtml(cur.avatar || '🐙')}</span>
+              <div>
+                <div class="text-base font-black leading-tight">${escHtml(cur.name)}</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">${st.accounts.length} tài khoản trên máy này</div>
+              </div>
+            </div>
+            <button type="button" onclick="hhCloseAccModal()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-sm font-bold hover:bg-[var(--accent)] cursor-pointer">✕</button>
+          </div>
+          <div class="hh-acc-tabs">
+            <button type="button" onclick="hhAccTab='profile';hhAccMsg='';hhAccErr='';hhRenderAccModal();" class="hh-acc-tab ${hhAccTab === 'profile' ? 'active' : ''}">👤 Hồ sơ</button>
+            <button type="button" onclick="hhAccTab='switch';hhAccMsg='';hhAccErr='';hhRenderAccModal();" class="hh-acc-tab ${hhAccTab === 'switch' ? 'active' : ''}">🔁 Tài khoản (${st.accounts.length})</button>
+            <button type="button" onclick="hhAccTab='sync';hhAccMsg='';hhAccErr='';hhRenderAccModal();" class="hh-acc-tab ${hhAccTab === 'sync' ? 'active' : ''}">☁️ Sao lưu</button>
+          </div>
+          ${hhAccMsg ? `<div class="px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold">✅ ${escHtml(hhAccMsg)}</div>` : ''}
+          ${hhAccErr ? `<div class="px-3 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-bold">⚠️ ${escHtml(hhAccErr)}</div>` : ''}
+          ${bodyHtml}
+        </div>
+      `;
+    }
+
+    // Boot account store & header badge
+    hhLoadAccStore();
+    hhUpdateAccHeader();
 
     if (typeof blLanIsHttpServed === 'function' && blLanIsHttpServed() && blLan.connState === 'idle') { setTimeout(() => { if (blLan.connState === 'idle') blLanConnect(); }, 400); }
     syncFromHash();
