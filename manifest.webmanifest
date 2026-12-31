@@ -1,0 +1,13 @@
+{
+  "name": "Ôn Tập Hàng Hải HK1 · 2026–2027",
+  "short_name": "Ôn Thi HH",
+  "description": "Cổng ôn thi 7 học phần ĐH Hàng Hải Việt Nam (HK1 2026–2027) + Mini Game Hải Vương Đấu Trí (TTLL & Địa văn).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f7f6f3",
+  "theme_color": "#4f46e5",
+  "lang": "vi",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
